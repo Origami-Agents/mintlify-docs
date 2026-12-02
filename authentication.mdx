@@ -67,7 +67,8 @@ curl https://origami.chat/api/v3/leads/lists \
 
 The old `x-origami-project` header is the same thing under its old name, and a
 client workspace's id is the old project id. Sending both headers with different
-ids returns `400 CLIENT_WORKSPACE_HEADER_CONFLICT`.
+ids returns `400 CLIENT_WORKSPACE_HEADER_CONFLICT`. A call that would spend or send inside a paused client
+workspace returns `409 CLIENT_WORKSPACE_PAUSED`.
 
 On v3 the header applies to Leads, Send, Jobs, and — within Account — chats,
 exclusion lists, senders, and credits usage. Client workspace management, org reads, domains,
