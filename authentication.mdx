@@ -9,10 +9,11 @@ v2, and v1 unless its access is limited or it is bound to one client workspace
 organization and can act on the agency or any of its client workspaces (formerly
 projects). A key bound to one client workspace works only on v3.
 
-v3 keys also carry a **role**: `member` (default for new keys) or `admin`.
-Existing keys were backfilled to `admin`. Admin-gated Account operations
-(webhook CRUD, key create/revoke, domain purchase) return `403` for member
-keys.
+Every key also carries a **role**: `member` (default for new keys) or `admin`.
+Existing keys were backfilled to `admin`. Admin-only operations return `403`
+for member keys: v3 Account operations (webhook CRUD, key create/revoke,
+domain purchase, client workspace changes) and creating, updating, or deleting
+projects on v2. Member keys can still read v2 projects.
 
 ## Creating an API key
 

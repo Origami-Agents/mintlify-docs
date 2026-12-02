@@ -42,7 +42,10 @@ new integrations can target v2 directly.
 These segments have no v1 equivalent:
 
 - **[Projects](/agents/reference/list-projects)** — child orgs under your parent
-  org, selected per request with the `x-origami-project` header. See
+  org, now called client workspaces. Select one per request with the
+  `Origami-Client-Workspace` header (or its older name, `x-origami-project`).
+  The v2 `/projects` routes are deprecated in favor of v3's client workspace
+  routes. See
   [authentication](/authentication#client-workspaces-and-the-origami-client-workspace-header).
 - **[Agents and runs](/agents)** — create, list, get, and archive agents; send
   and poll runs; cancel an active run; and bind existing documents or tables to a
