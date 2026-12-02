@@ -71,9 +71,10 @@ info:
 
     The header fails closed: a malformed id →
     `400 VALIDATION_ERROR`; an unknown, cross-parent, or deleted
-    project → `404 PROJECT_NOT_FOUND`. The plan gate
-    (`canUseApi`) and request-rate limits stay keyed to the parent, and
-    the concurrent-agent pool is shared across the whole parent.
+    project → `404 PROJECT_NOT_FOUND`. The plan gate (`canUseApi`)
+    stays keyed to the parent; the per-organization request limit is the
+    project's own (see Rate limits), and the concurrent-agent pool is
+    shared across the whole parent.
     Credits spent inside a project draw on the parent's shared wallet,
     subject to the project's optional `monthlyCredits` budget cap.
 
@@ -130,6 +131,11 @@ info:
     |-------|-------|
     | Per client IP | **300 requests / minute** |
     | Per organization | **100 requests / minute** |
+
+    Each project has its own per-organization limit, as the parent does.
+    While the parent and its projects together use 80 requests in a
+    minute, each one active in that minute is held to an even share of
+    100 (at least 10).
     | Concurrent runs (per organization) | **plan-tunable** (1 on starter, 3 on pro, 10 on scale, 20 on ultra, unlimited on enterprise) |
 
     Rate-limit headers (`X-RateLimit-Limit-{IP|Global}`,
@@ -2379,6 +2385,13 @@ paths:
         - in: query
           name: enabled
           schema: { type: boolean }
+        - in: query
+          name: scope
+          description: |
+            `all` lists the agency's agents and every client workspace's,
+            each item with `clientWorkspaceId` (null for the agency's own).
+            Agency admin keys only, without a project header or `workspaceId`.
+          schema: { type: string, enum: [all] }
       responses:
         '200':
           description: A page of scheduled agents (list envelope + `total`).
@@ -2422,6 +2435,7 @@ paths:
                 description: { type: string, nullable: true }
                 model: { type: string, nullable: true }
                 budgetCredits: { type: integer, nullable: true, minimum: 1, maximum: 2147483647, description: 'Hard per-run credit cap (whole credits); each run stops spending once it hits it. Omit or null for no cap.' }
+                maxSpendCents: { type: integer, nullable: true, minimum: 1, maximum: 4724464024, description: 'The same cap in Origami cents; wins over budgetCredits when both are sent. Stored as whole credits, so the echo can read up to 2 cents lower. Below 1 credit (3 cents) is 400 AMOUNT_TOO_SMALL.' }
                 slug: { type: string, minLength: 1, maxLength: 60 }
       responses:
         '201':
@@ -2470,6 +2484,7 @@ paths:
                 model: { type: string }
                 enabled: { type: boolean }
                 budgetCredits: { type: integer, nullable: true, minimum: 1, maximum: 2147483647, description: 'Hard per-run credit cap (whole credits); pass null to remove the cap.' }
+                maxSpendCents: { type: integer, nullable: true, minimum: 1, maximum: 4724464024, description: 'The same cap in Origami cents; wins over budgetCredits when both are sent. Stored as whole credits, so the echo can read up to 2 cents lower. Below 1 credit (3 cents) is 400 AMOUNT_TOO_SMALL.' }
       responses:
         '200':
           description: The updated scheduled agent.
@@ -2949,9 +2964,10 @@ components:
         scoped to that project under the API key's parent org; absent →
         the request acts on the parent. Malformed id →
         `400 VALIDATION_ERROR`; unknown / cross-parent / deleted →
-        `404 PROJECT_NOT_FOUND`. Plan gate and rate limits stay on the
-        parent; billing draws on the parent wallet, subject to the
-        project's optional budget cap.
+        `404 PROJECT_NOT_FOUND`. The plan gate stays on the parent and
+        the per-organization rate limit is the project's own; billing
+        draws on the parent wallet, subject to the project's optional
+        budget cap.
       schema: { type: string, format: uuid }
     Cursor:
       in: query
@@ -3039,6 +3055,14 @@ components:
             session container (links + uploaded documents are
             inherited); null/omitted creates a fresh workspace-less
             agent.
+        maxSpendCents:
+          type: integer
+          minimum: 1
+          maximum: 19815838360
+          description: |
+            Cap this run's spend at this many Origami cents. The cap refuses
+            the next charge, so a run can go over by that one charge;
+            `stoppedBy: "spend_cap"` then says why it stopped. Omit for no cap.
         focusTableIds:
           type: array
           items: { type: string, format: uuid }
@@ -3094,6 +3118,14 @@ components:
       required: [prompt]
       properties:
         prompt: { type: string, minLength: 1, maxLength: 10000 }
+        maxSpendCents:
+          type: integer
+          minimum: 1
+          maximum: 19815838360
+          description: |
+            Cap this run's spend at this many Origami cents. The cap refuses
+            the next charge, so a run can go over by that one charge;
+            `stoppedBy: "spend_cap"` then says why it stopped. Omit for no cap.
         focusTableIds:
           type: array
           items: { type: string, format: uuid }
@@ -3197,6 +3229,10 @@ components:
       properties:
         object: { type: string, const: row }
         id: { type: string, format: uuid }
+        createdAt:
+          type: string
+          format: date-time
+          description: When the row was added. On the `row` object only; flat rows and CSV carry customer columns.
         cells:
           type: object
           additionalProperties: true
@@ -3288,6 +3324,9 @@ components:
             creditsUsed:
               type: integer
               description: Settled credit cost. `0` until the run reaches a terminal status.
+            creditsUsedCents:
+              type: integer
+              description: '`creditsUsed` in Origami cents.'
             outcomes:
               type: array
               description: 'Present only on `upsert`-type runs: the per-row outcome ledger.'
@@ -3560,6 +3599,10 @@ components:
           maximum: 100000000
           nullable: true
           description: Monthly budget cap in credits, or `null` when uncapped.
+        monthlyCapCents:
+          type: integer
+          nullable: true
+          description: '`monthlyCredits` in Origami cents; `null` when uncapped.'
         enforcement:
           type: string
           enum: [hard, soft]
@@ -3582,6 +3625,8 @@ components:
             reserved:
               type: number
               description: Live reservations held by in-flight work right now, in credits.
+            usedCents: { type: integer, description: '`spent` in Origami cents.' }
+            reservedCents: { type: integer, description: '`reserved` in Origami cents.' }
         createdAt: { type: string, format: date-time }
     ProjectDeletePreview:
       type: object
@@ -3751,6 +3796,15 @@ components:
             capped at this many credits and stops spending once it hits it. Null
             means no cap. Size it to comfortably cover the leads a run is expected
             to fetch (cost-per-lead × expected leads, plus margin).
+        maxSpendCents:
+          type: integer
+          nullable: true
+          description: '`budgetCredits` in Origami cents; `null` when uncapped.'
+        clientWorkspaceId:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Only on a `scope=all` listing: the client workspace the agent belongs to, null for the agency''s own.'
         planBlocked:
           type: boolean
           description: True when the org cannot currently run scheduled tasks (gated at dispatch).
@@ -3909,6 +3963,10 @@ components:
           type: array
           items: { type: string, format: uuid }
           description: Echoed verbatim from the request.
+        maxSpendCents:
+          type: integer
+          nullable: true
+          description: The run's spend cap in Origami cents, as sent; null when uncapped.
     RunResponse:
       type: object
       required: [text, actions, tables, transcript, transcriptTruncated]
@@ -4023,6 +4081,47 @@ components:
               allOf:
                 - $ref: '#/components/schemas/RunResponse'
             todo: { $ref: '#/components/schemas/RunTodo' }
+            costCents:
+              type: integer
+              minimum: 0
+              description: What this run cost, in Origami cents, from its own spend counter (never another run's of the same agent). 0 until it spends.
+            result:
+              type: object
+              required: [leadsAdded, rowsWritten]
+              properties:
+                leadsAdded: { type: integer, minimum: 0, description: Rows the run added to tables. }
+                rowsWritten: { type: integer, minimum: 0, description: Rows added plus rows its enrichment wrote while it ran. }
+            outcome:
+              type: string
+              nullable: true
+              enum: [done, stopped, failed, cancelled]
+              description: |
+                How the run ended, beside `status` (whose values never
+                change): `stopped` when money ran out (see `stoppedBy`).
+                `null` while running.
+            stoppedBy:
+              type: string
+              nullable: true
+              enum: [spend_cap, wallet_empty, budget]
+              description: |
+                Which money refusal stopped the run: `spend_cap` (its own
+                `maxSpendCents`), `budget` (another hard budget, such as a
+                client workspace's monthly cap) or `wallet_empty`. `null`
+                when money did not stop it. Values may be added; treat an
+                unknown one as money stopping the run.
+            changedTables:
+              type: boolean
+              description: Whether the run wrote rows or ran enrichment. Says nothing about campaigns or schedules.
+            tableWarnings:
+              type: array
+              description: Focus tables the run could not write, and why, in plain words. The run still started without them.
+              items:
+                type: object
+                required: [tableId, reason, fix]
+                properties:
+                  tableId: { type: string, format: uuid }
+                  reason: { type: string }
+                  fix: { type: string }
     NextAction:
       type: object
       required: [label]
@@ -4253,6 +4352,9 @@ components:
             and additive; once a row enrichment finishes it never
             moves backwards. Reservations (in-flight cell_runs) are
             not included.
+        lifetimeUsedCents:
+          type: integer
+          description: '`lifetimeUsed` in Origami cents.'
     ColumnStats:
       type: object
       required: [avgCreditsPerRun, callRate, totalRuns]
@@ -4260,6 +4362,9 @@ components:
         avgCreditsPerRun:
           type: number
           description: Average credits charged when this column actually runs.
+        avgCreditsPerRunCents:
+          type: number
+          description: '`avgCreditsPerRun` in Origami cents, up to 2 decimals.'
         callRate:
           type: number
           minimum: 0
@@ -4352,6 +4457,19 @@ components:
         findMoreEstimatedCredits:
           type: number
           description: Per-execution cost of the "Find More" code, in credits.
+        creditsPerLeadCents: { type: number, description: '`creditsPerLead` in Origami cents, up to 2 decimals.' }
+        creditsPerQualifiedLeadCents: { type: number, description: '`creditsPerQualifiedLead` in Origami cents, up to 2 decimals.' }
+        findMoreEstimatedCreditsCents: { type: integer, description: '`findMoreEstimatedCredits` in Origami cents.' }
+        unavailable:
+          type: object
+          description: |
+            The stats above that are gaps rather than real zeros, with the
+            reason (`{ "creditsPerLead": "no_charges_linked_to_table" }`).
+            Empty when every number could be worked out; the numbers
+            themselves never turn null.
+          properties:
+            creditsPerLead: { type: string, enum: [no_leads_yet, no_charges_linked_to_table, no_qualification_columns, no_qualified_leads_yet] }
+            creditsPerQualifiedLead: { type: string, enum: [no_leads_yet, no_charges_linked_to_table, no_qualification_columns, no_qualified_leads_yet] }
         qualification:
           $ref: '#/components/schemas/TableQualificationStats'
           nullable: true
@@ -4441,6 +4559,8 @@ components:
         name: { type: string }
         avgCreditsPerLead: { type: number }
         totalCredits: { type: number }
+        avgCreditsPerLeadCents: { type: number, description: '`avgCreditsPerLead` in Origami cents, up to 2 decimals.' }
+        totalCreditsCents: { type: integer, description: '`totalCredits` in Origami cents.' }
         totalLeads: { type: integer }
         source:
           type: string
@@ -4547,6 +4667,8 @@ components:
                 enum: [INSUFFICIENT_CREDITS, BUDGET_EXCEEDED, SUBSCRIPTION_REQUIRED, ACCOUNT_BLOCKED]
               creditsRequired: { type: integer }
               creditsAvailable: { type: integer }
+              creditsRequiredCents: { type: integer, description: '`creditsRequired` in Origami cents.' }
+              creditsAvailableCents: { type: integer, description: '`creditsAvailable` in Origami cents.' }
               topUpUrl: { type: string }
               blockedByBudgets:
                 type: array

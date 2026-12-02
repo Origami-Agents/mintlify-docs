@@ -68,16 +68,16 @@ curl https://origami.chat/api/v3/account \
 ```
 
 Create a key in **Settings → Developers**. Keys belong to your parent
-organization; add `x-origami-project: <project_id>` to act inside a child
-project instead. See [authentication](/authentication) for roles, project
-scoping, and rate limits.
+organization; add `Origami-Client-Workspace: <client_workspace_id>` to act
+inside a client workspace instead. See [authentication](/authentication) for
+roles, client workspace scoping, and rate limits.
 
 Beyond that there are five wire rules — snake_case fields, one pagination
 envelope, `202` plus a Job for async work, `Idempotency-Key` on retries, and a
 single error shape. They are on one page:
 
 <Card title="Conventions" icon="list-checks" href="/v3/conventions" horizontal>
-  Paging, errors, idempotency, destructive-call previews, and project scoping.
+  Paging, errors, idempotency, destructive-call previews, money, and client workspace scoping.
 </Card>
 
 ## Three ways to call it

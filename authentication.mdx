@@ -1,13 +1,13 @@
 ---
 title: "Authentication"
-description: "Create and manage API keys, scope requests to projects, and stay within rate limits."
+description: "Create and manage API keys, act inside client workspaces, and stay within rate limits."
 ---
 
 The Origami API uses **API keys** for authentication. The same key works on v3,
-v2, and v1 unless its access is limited or it is bound to one project (below).
-An org-wide key is **parent-wide**: it belongs to your parent (agency)
-organization and can act on the parent or any of its projects. A key bound to
-one project works only on v3.
+v2, and v1 unless its access is limited or it is bound to one client workspace
+(below). An org-wide key is **parent-wide**: it belongs to your parent (agency)
+organization and can act on the agency or any of its client workspaces (formerly
+projects). A key bound to one client workspace works only on v3.
 
 v3 keys also carry a **role**: `member` (default for new keys) or `admin`.
 Existing keys were backfilled to `admin`. Admin-gated Account operations
@@ -46,41 +46,47 @@ Every request must include this header. Requests without a valid key return
 `402` with `code: "SUBSCRIPTION_REQUIRED"` — upgrade to a plan with API access.
 A key with Autopilot or Budget access but not **Full API** returns `403` with
 `code: "FORBIDDEN"` on v1, v2 and v3; turn on **Full API** for that key to
-call them. A key bound to one project returns `403` with `code: "FORBIDDEN"` on
-v1 and v2. Use v3 for that key.
+call them. A key bound to one client workspace returns `403` with
+`code: "FORBIDDEN"` on v1 and v2. Use v3 for that key.
 
-## Projects and the x-origami-project header
+## Client workspaces and the Origami-Client-Workspace header
 
-Because org-wide keys are parent-wide, you choose which org a request acts on
-with the `x-origami-project` header:
+A client workspace (formerly a project) is a child org billed to the agency.
+Because org-wide keys are parent-wide, you choose which workspace a request acts
+on with the `Origami-Client-Workspace` header:
 
-- **Omit it** to act on the parent org.
-- **Send `x-origami-project: <project_id>`** to scope the request to that
-  [project](/v3/reference/account-projects-list) (a child org).
+- **Omit it** to act on the agency's own workspace.
+- **Send `Origami-Client-Workspace: <client_workspace_id>`** to act inside that
+  [client workspace](/v3/reference/account-client-workspaces-list).
 
 ```bash
 curl https://origami.chat/api/v3/leads/lists \
   -H "Authorization: Bearer og_live_YOUR_KEY" \
-  -H "x-origami-project: 3f1c9b2a-0e5d-4a77-9c11-2b6d8e4f5a90"
+  -H "Origami-Client-Workspace: 3f1c9b2a-0e5d-4a77-9c11-2b6d8e4f5a90"
 ```
 
-On v3 the header applies to Leads, Send, Jobs, and — within Account — chats and
-exclusion lists. It is ignored by project management, org reads, senders,
-domains, mailboxes, webhooks, and API-key routes.
+The old `x-origami-project` header is the same thing under its old name, and a
+client workspace's id is the old project id. Sending both headers with different
+ids returns `400 CLIENT_WORKSPACE_HEADER_CONFLICT`.
+
+On v3 the header applies to Leads, Send, Jobs, and — within Account — chats,
+exclusion lists, and senders. Client workspace management, org reads, domains,
+mailboxes, webhooks, and API-key routes stay agency-level.
 
 On v2 two surfaces ignore it: `/projects/*` always manages projects from the
 parent, and `/account` and `/account/*` are always parent-scoped.
 
-The header fails closed. A malformed id returns `400 VALIDATION_ERROR`; an
-unknown, cross-parent, or deleted project returns `404 PROJECT_NOT_FOUND`. The
-plan gate and rate limits stay keyed to the parent, and the concurrent-agent pool
-is shared across the whole parent. Credits spent inside a project draw on the
-parent's shared wallet, subject to the project's optional monthly credit budget
-cap and its enforcement mode (`"hard"` blocks spend at the cap; `"soft"` tracks
-without blocking).
+The header fails closed. A malformed id returns `400 VALIDATION_ERROR`. An
+unknown, cross-parent, or deleted id returns `404 CLIENT_WORKSPACE_NOT_FOUND`
+(`404 PROJECT_NOT_FOUND` when you used `x-origami-project`). The plan gate stays
+keyed to the parent, and the concurrent-agent pool is shared across the whole
+parent. Rate limits are per workspace (below). Credits spent inside a client
+workspace draw on the agency's wallet, up to the workspace's optional monthly
+budget. A hard budget pauses the workspace once it is used.
 
 <Info>
-  Manage projects with the [Projects endpoints](/v3/reference/account-projects-list).
+  Manage client workspaces with the [Client workspaces endpoints](/v3/reference/account-client-workspaces-list),
+  or in the app under **Settings → Client workspaces**.
   v2 tenancy is documented under [objects and relationships](/agents/objects#tenancy-parent-org-and-projects).
 </Info>
 
@@ -108,14 +114,19 @@ without blocking).
 
 ## Rate limits
 
-Limits apply per client IP and per organization. Both stay keyed to the parent
-org, even when a request is scoped to a project.
+Limits apply per client IP and per workspace. The agency's own workspace and
+each client workspace have their own per-organization bucket, on v1, v2, and v3
+alike.
 
 | Scope | Limit |
 |-------|-------|
 | Per client IP | **300 requests / minute** |
-| Per organization | **100 requests / minute** |
+| Per organization (each workspace) | **100 requests / minute** |
 | Concurrent agent runs (per organization) | **Plan-tunable** (1 on starter, 3 on pro, 10 on scale, 20 on ultra, unlimited on enterprise) |
+
+While an agency and its client workspaces together use 80% of 100 requests a
+minute, each workspace that called in the last minute is held to an even share
+of 100 (at least 10), so one busy client cannot crowd out the rest.
 
 The scarce resource for agent work is the concurrent-run slot — exceeding it
 returns `429` with `code: "CONCURRENT_LIMIT_EXCEEDED"` and a `Retry-After`
@@ -133,9 +144,14 @@ usage headers so you can track quota proactively:
 | `X-RateLimit-Remaining-Org` (v3) / `X-RateLimit-Remaining-Global` (v1/v2) | Requests remaining in the current per-org window |
 | `X-RateLimit-Reset-Org` (v3) / `X-RateLimit-Reset-Global` (v1/v2) | When the per-org window resets |
 
+v3 responses also carry `RateLimit-Limit`, `RateLimit-Remaining`, and
+`RateLimit-Reset` (seconds) for the bucket closest to running out — pace on
+those. A v3 `429` carries `scope: "client_workspace"` in its limit when it was
+that workspace's bucket or share.
+
 v3 also exposes per-bucket standing at [`GET /account/rate-limits`](/v3/reference/account-rate-limits-get)
-(org / expensive / insert / ip). Traffic on v1, v2, and v3 shares the same
-underlying org allowance.
+(org / expensive / insert / ip) for the workspace the call acts in. Traffic on
+v1, v2, and v3 shares the same underlying per-workspace allowance.
 
 <Info>
   Rate limits use a sliding window. If you hit the limit, honor `Retry-After`

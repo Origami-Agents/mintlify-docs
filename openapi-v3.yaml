@@ -28,11 +28,14 @@ info:
     *including enrichment* is done, so result counts are final.
 
     **Auth.** `Authorization: Bearer og_live_...`. Keys carry a role
-    (`member` default, or `admin`). Scope a request to a child project
-    with `x-origami-project: <project_id>`. The header applies to
-    Leads, Send, Jobs, and — within Account — chats and exclusion
-    lists. It is ignored by project management, org reads, senders,
-    domains, mailboxes, webhooks, and API-key routes.
+    (`member` default, or `admin`). Act inside a client workspace (a
+    child org billed to the agency; formerly a project) with
+    `Origami-Client-Workspace: <client_workspace_id>`. The old
+    `x-origami-project` header is accepted as an alias. The header
+    applies to Leads, Send, Jobs, and — within Account — chats,
+    exclusion lists, and senders. Client workspace
+    management, org reads, domains, mailboxes, webhooks, and API-key
+    routes stay agency-level.
 
     **Idempotency.** Any POST may send `Idempotency-Key: <uuid>`. Reuse
     with a different body → `409 IDEMPOTENCY_MISMATCH`. A racing retry
@@ -115,6 +118,15 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - all
+            description: "all: list across the agency and every client workspace (agency
+              admin keys only)"
       responses:
         "200":
           description: Success
@@ -406,9 +418,10 @@ paths:
         metadata:
           title: "Credit usage"
           sidebarTitle: "Credit usage"
-          description: "Credits spent in a month, with a per-section breakdown"
+          description: "Credits spent in a month (or the current budget period, or from/to), with a per-section and per-client-workspace breakdown"
       operationId: account.credits.usage
-      summary: Credits spent in a month, with a per-section breakdown
+      summary: Credits spent in a month (or the current budget period, or from/to),
+        with a per-section and per-client-workspace breakdown
       tags:
         - account
       parameters:
@@ -416,8 +429,28 @@ paths:
           in: query
           required: false
           schema:
+            anyOf:
+              - type: string
+                pattern: ^\d{4}-(0[1-9]|1[0-2])$
+              - type: string
+                enum:
+                  - current_budget_period
+            description: A calendar month (YYYY-MM, this one by default) or
+              current_budget_period
+        - name: from
+          in: query
+          required: false
+          schema:
             type: string
-            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Start day, inclusive (with to)
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: End day, exclusive (with from)
       responses:
         "200":
           description: Success
@@ -485,8 +518,8 @@ paths:
       x-mint:
         href: /v3/reference/account-projects-list
         metadata:
-          title: "List projects"
-          sidebarTitle: "List projects"
+          title: "List projects (deprecated)"
+          sidebarTitle: "List projects (deprecated)"
           description: "List projects under the parent org"
       operationId: account.projects.list
       summary: List projects under the parent org
@@ -535,8 +568,8 @@ paths:
       x-mint:
         href: /v3/reference/account-projects-create
         metadata:
-          title: "Create a project"
-          sidebarTitle: "Create a project"
+          title: "Create a project (deprecated)"
+          sidebarTitle: "Create a project (deprecated)"
           description: "Create a project (optional monthly credit cap)"
       operationId: account.projects.create
       summary: Create a project (optional monthly credit cap)
@@ -584,6 +617,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key; or the account's plan allows no more
+            (PLAN_LIMIT_REACHED); details.limit says which, handoff is the
+            upgrade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           description: Rate limited
           content:
@@ -595,8 +636,8 @@ paths:
       x-mint:
         href: /v3/reference/account-projects-get
         metadata:
-          title: "Get a project"
-          sidebarTitle: "Get a project"
+          title: "Get a project (deprecated)"
+          sidebarTitle: "Get a project (deprecated)"
           description: "Read one project"
       operationId: account.projects.get
       summary: Read one project
@@ -638,8 +679,8 @@ paths:
       x-mint:
         href: /v3/reference/account-projects-patch
         metadata:
-          title: "Update a project"
-          sidebarTitle: "Update a project"
+          title: "Update a project (deprecated)"
+          sidebarTitle: "Update a project (deprecated)"
           description: "Rename a project or change its budget cap / enforcement"
       operationId: account.projects.patch
       summary: Rename a project or change its budget cap / enforcement
@@ -692,6 +733,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           description: Rate limited
           content:
@@ -702,8 +749,8 @@ paths:
       x-mint:
         href: /v3/reference/account-projects-delete
         metadata:
-          title: "Delete a project"
-          sidebarTitle: "Delete a project"
+          title: "Delete a project (deprecated)"
+          sidebarTitle: "Delete a project (deprecated)"
           description: "Delete a project (previews lists/rows/chats/campaigns without confirm)"
       operationId: account.projects.delete
       summary: Delete a project (previews lists/rows/chats/campaigns without confirm)
@@ -736,6 +783,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
           content:
             application/json:
               schema:
@@ -1201,6 +1254,15 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                max_spend_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 19815838360
+                  description: Cap this Job's agent run at this many Origami cents. The cap
+                    refuses the next charge, so the run can go over by that one
+                    charge; result.stopped_by then reads spend_cap. Each answer
+                    to a needs_input question starts a new run with the same
+                    cap.
               required:
                 - prompt
       responses:
@@ -1230,6 +1292,882 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: Conflict (CHAT_BUSY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces:
+    get:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-list
+        metadata:
+          title: "List client workspaces"
+          sidebarTitle: "List client workspaces"
+          description: "List client workspaces, newest first (a client-workspace key sees only its own)"
+      operationId: account.client_workspaces.list
+      summary: List client workspaces, newest first (a client-workspace key sees only
+        its own)
+      tags:
+        - account
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: created_via
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - app
+              - api
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+            description: Matches part of the name
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-create
+        metadata:
+          title: "Create a client workspace"
+          sidebarTitle: "Create a client workspace"
+          description: "Create a client workspace (optional website and monthly budget)"
+      operationId: account.client_workspaces.create
+      summary: Create a client workspace (optional website and monthly budget)
+      tags:
+        - account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                website:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                start_from:
+                  type: string
+                  enum:
+                    - blank
+                    - agency_memory
+                  description: What its memory starts from; blank by default
+                budget:
+                  type: object
+                  properties:
+                    monthly_cents:
+                      type: integer
+                      minimum: 0
+                      maximum: 2200000000
+                      description: Monthly cap in Origami cents ($1,000 = 100000). Stored to the
+                        microcredit, so it reads back as sent.
+                  required:
+                    - monthly_cents
+                  additionalProperties: false
+              required:
+                - name
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key; or the account's plan allows no more
+            (PLAN_LIMIT_REACHED); details.limit says which, handoff is the
+            upgrade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces/{client_workspace_id}:
+    get:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-get
+        metadata:
+          title: "Get a client workspace"
+          sidebarTitle: "Get a client workspace"
+          description: "Read one client workspace"
+      operationId: account.client_workspaces.get
+      summary: Read one client workspace
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-patch
+        metadata:
+          title: "Update a client workspace"
+          sidebarTitle: "Update a client workspace"
+          description: "Rename a client workspace, change its website, or set or remove its budget (null)"
+      operationId: account.client_workspaces.patch
+      summary: Rename a client workspace, change its website, or set or remove its
+        budget (null)
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                website:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  nullable: true
+                budget:
+                  type: object
+                  properties:
+                    monthly_cents:
+                      type: integer
+                      minimum: 0
+                      maximum: 2200000000
+                      description: Monthly cap in Origami cents ($1,000 = 100000). Stored to the
+                        microcredit, so it reads back as sent.
+                  required:
+                    - monthly_cents
+                  additionalProperties: false
+                  nullable: true
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-delete
+        metadata:
+          title: "Close a client workspace"
+          sidebarTitle: "Close a client workspace"
+          description: "Close a client workspace (previews what goes without confirm)"
+      operationId: account.client_workspaces.delete
+      summary: Close a client workspace (previews what goes without confirm)
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: confirm
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces/{client_workspace_id}/pause:
+    post:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-pause
+        metadata:
+          title: "Pause a client workspace"
+          sidebarTitle: "Pause a client workspace"
+          description: "Pause a client workspace \u2014 it spends and sends nothing until resumed (scheduled messages wait). Refusals can lag up to 30 seconds"
+      operationId: account.client_workspaces.pause
+      summary: "Pause a client workspace \u2014 it spends and sends nothing until resumed (scheduled messages wait). Refusals can lag up to 30 seconds"
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces/{client_workspace_id}/resume:
+    post:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-resume
+        metadata:
+          title: "Resume a client workspace"
+          sidebarTitle: "Resume a client workspace"
+          description: "Resume a paused client workspace (refused with BUDGET_USED while it is over its budget \u2014 raise the budget first)"
+      operationId: account.client_workspaces.resume
+      summary: "Resume a paused client workspace (refused with BUDGET_USED while it is over its budget \u2014 raise the budget first)"
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (BUDGET_USED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces/budgets:
+    put:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-budgets-set
+        metadata:
+          title: "Set budgets in bulk"
+          sidebarTitle: "Set budgets in bulk"
+          description: "Set several client workspaces' monthly budgets at once, all or nothing (null removes a cap; workspaces not listed are untouched)"
+      operationId: account.client_workspaces.budgets.set
+      summary: Set several client workspaces' monthly budgets at once, all or nothing
+        (null removes a cap; workspaces not listed are untouched)
+      tags:
+        - account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                budgets:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      monthly_cents:
+                        type: integer
+                        minimum: 0
+                        maximum: 2200000000
+                        nullable: true
+                    required:
+                      - id
+                      - monthly_cents
+                    additionalProperties: false
+                  minItems: 1
+                  maxItems: 100
+              required:
+                - budgets
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces/{client_workspace_id}/logins:
+    get:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-logins-list
+        metadata:
+          title: "List client logins"
+          sidebarTitle: "List client logins"
+          description: "The people who can log in to a client workspace, and the invitations still open"
+      operationId: account.client_workspaces.logins.list
+      summary: The people who can log in to a client workspace, and the invitations
+        still open
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-logins-create
+        metadata:
+          title: "Invite a client login"
+          sidebarTitle: "Invite a client login"
+          description: "Invite a client to log in to one client workspace (view or edit). Someone already on the agency's team just gets access to it"
+      operationId: account.client_workspaces.logins.create
+      summary: Invite a client to log in to one client workspace (view or edit).
+        Someone already on the agency's team just gets access to it
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email:
+                  type: string
+                  format: email
+                role:
+                  type: string
+                  enum:
+                    - view
+                    - edit
+              required:
+                - email
+                - role
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/client-workspaces/{client_workspace_id}/logins/{login_id}:
+    delete:
+      x-mint:
+        href: /v3/reference/account-client-workspaces-logins-delete
+        metadata:
+          title: "Remove a client login"
+          sidebarTitle: "Remove a client login"
+          description: "Remove a person's login to a client workspace, or cancel an open invitation"
+      operationId: account.client_workspaces.logins.delete
+      summary: Remove a person's login to a client workspace, or cancel an open
+        invitation
+      tags:
+        - account
+      parameters:
+        - name: client_workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: login_id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/credits/auto-reload:
+    get:
+      x-mint:
+        href: /v3/reference/account-credits-auto-reload-get
+        metadata:
+          title: "Get auto-reload"
+          sidebarTitle: "Get auto-reload"
+          description: "Read auto-reload \u2014 when it tops up, by how much, and the monthly card limit it shares with reloads"
+      operationId: account.credits.auto_reload.get
+      summary: "Read auto-reload \u2014 when it tops up, by how much, and the monthly card limit it shares with reloads"
+      tags:
+        - account
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      x-mint:
+        href: /v3/reference/account-credits-auto-reload-patch
+        metadata:
+          title: "Update auto-reload"
+          sidebarTitle: "Update auto-reload"
+          description: "Change auto-reload (the same setting as the app). add_cents rounds up to whole $22.00 packs; monthly_limit_card_cents is real card money"
+      operationId: account.credits.auto_reload.patch
+      summary: Change auto-reload (the same setting as the app). add_cents rounds up
+        to whole $22.00 packs; monthly_limit_card_cents is real card money
+      tags:
+        - account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                enabled:
+                  type: boolean
+                below_cents:
+                  type: integer
+                  minimum: 0
+                  description: Top up when the balance falls to this, in Origami cents
+                add_cents:
+                  type: integer
+                  minimum: 0
+                  description: How much each top-up adds, in Origami cents, rounded up to whole
+                    $22.00 packs
+                monthly_limit_card_cents:
+                  type: integer
+                  minimum: 0
+                  nullable: true
+                  description: Most the card is charged a month by auto-reload and reloads
+                    together; null for no limit
+                low_balance_alert_cents:
+                  type: integer
+                  minimum: 0
+                  nullable: true
+                  description: Send credits.low when the balance falls below this, in Origami
+                    cents; null for the default ($2.20)
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/credits/reloads:
+    post:
+      x-mint:
+        href: /v3/reference/account-credits-reloads-create
+        metadata:
+          title: "Reload credits"
+          sidebarTitle: "Reload credits"
+          description: "Add credits now on the saved card, in whole $22.00 packs (add_cents rounds up). Needs an Idempotency-Key and the account's API reloads setting"
+      operationId: account.credits.reloads.create
+      summary: Add credits now on the saved card, in whole $22.00 packs (add_cents
+        rounds up). Needs an Idempotency-Key and the account's API reloads
+        setting
+      tags:
+        - account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                add_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 220000
+                  description: How much to add, in Origami cents, rounded up to whole $22.00 packs
+                amount_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 220000
+                  description: "Deprecated: the same as add_cents, which wins if both are sent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Requires an admin API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (API_RELOADS_OFF, RELOAD_LIMIT_REACHED,
+            RELOAD_IN_PROGRESS, NO_PAYMENT_METHOD)
           content:
             application/json:
               schema:
@@ -3487,6 +4425,11 @@ paths:
                 project_id:
                   type: string
                   format: uuid
+                  description: Old name for client_workspace_id
+                client_workspace_id:
+                  type: string
+                  format: uuid
+                  description: "Bind the key to one client workspace: it acts only inside it"
       responses:
         "200":
           description: Success
@@ -3600,6 +4543,15 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - all
+            description: "all: list across the agency and every client workspace (agency
+              admin keys only)"
       responses:
         "200":
           description: Success
@@ -3968,6 +4920,27 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                max_spend_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 19815838360
+                  description: Cap this Job's agent run at this many Origami cents. The cap
+                    refuses the next charge, so the run can go over by that one
+                    charge; result.stopped_by then reads spend_cap. Each answer
+                    to a needs_input question starts a new run with the same
+                    cap.
+                source:
+                  type: string
+                  enum:
+                    - linkedin_connections
+                    - former_customers
+                    - website_visitors
+                  description: "Draw the leads from one of the account's own warm sources instead
+                    of a market search: linkedin_connections (a connected
+                    sender's 1st-degree connections), former_customers (from the
+                    connected Stripe) or website_visitors (companies seen by the
+                    Origami snippet or connected PostHog). The brief then only
+                    narrows who to keep. Omit for an ordinary search."
               required:
                 - brief
       responses:
@@ -4214,6 +5187,15 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                max_spend_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 19815838360
+                  description: Cap this Job's agent run at this many Origami cents. The cap
+                    refuses the next charge, so the run can go over by that one
+                    charge; result.stopped_by then reads spend_cap. Each answer
+                    to a needs_input question starts a new run with the same
+                    cap.
               required:
                 - instructions
       responses:
@@ -5080,6 +6062,27 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                max_spend_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 19815838360
+                  description: Cap this Job's agent run at this many Origami cents. The cap
+                    refuses the next charge, so the run can go over by that one
+                    charge; result.stopped_by then reads spend_cap. Each answer
+                    to a needs_input question starts a new run with the same
+                    cap.
+                source:
+                  type: string
+                  enum:
+                    - linkedin_connections
+                    - former_customers
+                    - website_visitors
+                  description: "Draw the leads from one of the account's own warm sources instead
+                    of a market search: linkedin_connections (a connected
+                    sender's 1st-degree connections), former_customers (from the
+                    connected Stripe) or website_visitors (companies seen by the
+                    Origami snippet or connected PostHog). The brief then only
+                    narrows who to keep. Omit for an ordinary search."
               required:
                 - brief
       responses:
@@ -5227,6 +6230,15 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - all
+            description: "all: list across the agency and every client workspace (agency
+              admin keys only)"
       responses:
         "200":
           description: Success
@@ -5534,6 +6546,15 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                max_spend_cents:
+                  type: integer
+                  minimum: 1
+                  maximum: 19815838360
+                  description: Cap this Job's agent run at this many Origami cents. The cap
+                    refuses the next charge, so the run can go over by that one
+                    charge; result.stopped_by then reads spend_cap. Each answer
+                    to a needs_input question starts a new run with the same
+                    cap.
               required:
                 - brief
       responses:
@@ -5855,8 +6876,13 @@ paths:
                   description: "Only settable before the campaign has template steps. Once it
                     does, the template's steps are the channel set: a matching
                     set is accepted as a no-op, a different set is 400
-                    VALIDATION_ERROR (change channels by rewriting the template
-                    via PUT /send/campaigns/:id/templates)"
+                    VALIDATION_ERROR (change channels through the templates:
+                    edit the steps of the shared template behind it with PATCH
+                    /send/templates/:template, which on a launched campaign
+                    saves a draft that reaches the campaign after POST
+                    /send/templates/:template/go-live and /apply; or attach one
+                    on other channels with POST
+                    /send/templates/:template/attach)"
                 send_window:
                   type: object
                   properties:
@@ -5903,6 +6929,15 @@ paths:
                   type: integer
                   minimum: 0
                   nullable: true
+                  description: "Deprecated: use auto_lead_refill_budget_cents. Whole credits."
+                auto_lead_refill_budget_cents:
+                  type: integer
+                  minimum: 0
+                  nullable: true
+                  description: Auto Lead Refill budget in Origami cents. Wins over
+                    auto_lead_refill_budget_credits when both are sent. Stored
+                    as whole credits, so the echo can read up to 2 cents lower;
+                    an amount under 1 credit (3 cents) is 400 AMOUNT_TOO_SMALL.
                 require_message_approval:
                   type: boolean
                 allow_excluded_recipients:
@@ -5914,6 +6949,9 @@ paths:
                   enum:
                     - use_other_sender
                     - skip_channel
+                  description: Deprecated and ignored. A channel the lead's sender has no account
+                    on is always sent by another sender in the campaign. Still
+                    accepted so existing calls keep working
       responses:
         "200":
           description: Success
@@ -6150,9 +7188,10 @@ paths:
         metadata:
           title: "Get the person fields"
           sidebarTitle: "Get the person fields"
-          description: "Read the campaign's People-tab columns (person_schema)"
+          description: "Read the campaign's People-tab columns (person_schema) with each column's role"
       operationId: send.campaigns.people.schema.get
-      summary: Read the campaign's People-tab columns (person_schema)
+      summary: Read the campaign's People-tab columns (person_schema) with each
+        column's role
       tags:
         - send
       parameters:
@@ -6240,12 +7279,25 @@ paths:
                         maxLength: 500
                       required:
                         type: boolean
+                      role:
+                        type: string
+                        enum:
+                          - context
                     required:
                       - key
                       - description
                       - required
                     additionalProperties: false
                   maxItems: 40
+                step_copy:
+                  type: object
+                  additionalProperties:
+                    type: string
+                    minLength: 1
+                  nullable: true
+                  description: "Copy columns: template step index -> the list column whose cell is
+                    that step's text, sent as written. Omit to keep the stored
+                    ones; null clears them."
               required:
                 - fields
       responses:
@@ -6499,6 +7551,43 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - enrolled
+              - activity
+            description: "enrolled (default): the order people were added, oldest first.
+              activity: most recent activity first (a message sent, failed,
+              scheduled or cancelled, a reply, a stop). A cursor belongs to the
+              order that issued it."
+        - name: activity_since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            description: Only people with activity at or after this ISO-8601 time, newest
+              first; the list ends where older activity begins. Implies
+              order=activity. To sync, pass the newest last_activity_at you have
+              already seen.
+        - name: copy_state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - unsent
+              - edited
+              - template
+            description: "Only people still to be sent something whose copy is: unsent
+              (nothing has gone out to them yet), edited (their own words:
+              edited, approved or written for them) or template (written from
+              the template). To regenerate a set, page with this filter and pass
+              up to 30 sequence_ids at a time to POST
+              /send/campaigns/{id}/examples."
       responses:
         "200":
           description: Success
@@ -8664,6 +9753,22 @@ components:
               type: number
             settled:
               type: boolean
+        cost_cents:
+          type: integer
+          description: What this Job cost, in Origami cents (rounded up like the app); 0
+            when it spent nothing. Replaces credits.spent.
+        outcome:
+          type: string
+          enum:
+            - done
+            - no_op
+            - stopped
+            - failed
+            - cancelled
+          nullable: true
+          description: "How the Job ended, beside status: done, no_op (a sourcing Job that
+            added no rows), stopped (money ran out; see result.stopped_by),
+            failed or cancelled. Null until terminal."
         error:
           type: object
           nullable: true

@@ -56,14 +56,30 @@ TITLES = {
     "account.get": "Get your account",
     "account.credits.get": "Credit balance",
     "account.credits.usage": "Credit usage",
+    "account.credits.auto_reload.get": "Get auto-reload",
+    "account.credits.auto_reload.patch": "Update auto-reload",
+    "account.credits.reloads.create": "Reload credits",
     "account.rate_limits.get": "Rate limits",
 
     # ── Account: projects ─────────────────────────────────────────────────
-    "account.projects.list": "List projects",
-    "account.projects.create": "Create a project",
-    "account.projects.get": "Get a project",
-    "account.projects.patch": "Update a project",
-    "account.projects.delete": "Delete a project",
+    "account.projects.list": "List projects (deprecated)",
+    "account.projects.create": "Create a project (deprecated)",
+    "account.projects.get": "Get a project (deprecated)",
+    "account.projects.patch": "Update a project (deprecated)",
+    "account.projects.delete": "Delete a project (deprecated)",
+
+    # ── Account: client workspaces ────────────────────────────────────────
+    "account.client_workspaces.list": "List client workspaces",
+    "account.client_workspaces.create": "Create a client workspace",
+    "account.client_workspaces.get": "Get a client workspace",
+    "account.client_workspaces.patch": "Update a client workspace",
+    "account.client_workspaces.delete": "Close a client workspace",
+    "account.client_workspaces.pause": "Pause a client workspace",
+    "account.client_workspaces.resume": "Resume a client workspace",
+    "account.client_workspaces.budgets.set": "Set budgets in bulk",
+    "account.client_workspaces.logins.list": "List client logins",
+    "account.client_workspaces.logins.create": "Invite a client login",
+    "account.client_workspaces.logins.delete": "Remove a client login",
 
     # ── Account: chats ────────────────────────────────────────────────────
     "account.chats.list": "List chats",
@@ -418,11 +434,14 @@ def expand_info_description(text: str) -> str:
     *including enrichment* is done, so result counts are final.
 
     **Auth.** `Authorization: Bearer og_live_...`. Keys carry a role
-    (`member` default, or `admin`). Scope a request to a child project
-    with `x-origami-project: <project_id>`. The header applies to
-    Leads, Send, Jobs, and — within Account — chats and exclusion
-    lists. It is ignored by project management, org reads, senders,
-    domains, mailboxes, webhooks, and API-key routes.
+    (`member` default, or `admin`). Act inside a client workspace (a
+    child org billed to the agency; formerly a project) with
+    `Origami-Client-Workspace: <client_workspace_id>`. The old
+    `x-origami-project` header is accepted as an alias. The header
+    applies to Leads, Send, Jobs, and — within Account — chats,
+    exclusion lists, and senders. Client workspace
+    management, org reads, domains, mailboxes, webhooks, and API-key
+    routes stay agency-level.
 
     **Idempotency.** Any POST may send `Idempotency-Key: <uuid>`. Reuse
     with a different body → `409 IDEMPOTENCY_MISMATCH`. A racing retry
