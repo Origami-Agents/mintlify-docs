@@ -131,12 +131,12 @@ info:
     |-------|-------|
     | Per client IP | **300 requests / minute** |
     | Per organization | **100 requests / minute** |
+    | Concurrent runs (per organization) | **plan-tunable** (1 on starter, 3 on pro, 10 on scale, 20 on ultra, unlimited on enterprise) |
 
     Each project has its own per-organization limit, as the parent does.
     While the parent and its projects together use 80 requests in a
     minute, each one active in that minute is held to an even share of
     100 (at least 10).
-    | Concurrent runs (per organization) | **plan-tunable** (1 on starter, 3 on pro, 10 on scale, 20 on ultra, unlimited on enterprise) |
 
     Rate-limit headers (`X-RateLimit-Limit-{IP|Global}`,
     `X-RateLimit-Remaining-*`, `X-RateLimit-Reset-*`) and `Retry-After`
@@ -1972,8 +1972,10 @@ paths:
 
         Turning refill **on** on an active campaign arms the daily sourcing
         task and clears a prior Origami auto-stop. It clears a billing pause
-        (out of credits / spend limit) too, but funding is what resumes
-        sourcing: an unfunded account re-pauses on the next run. Turning it
+        (out of credits, a declined card, or a used-up project budget) too,
+        but sourcing resumes only once the account can pay: an unfunded
+        account, or a project whose budget is still used up, re-pauses on the
+        next run. Turning it
         **off** unarms the task. The intent flag survives pause and draft;
         the task only runs while the campaign is `active`.
 
@@ -2631,7 +2633,8 @@ paths:
         `monthlyCredits` is the optional per-project budget cap in
         credits; `null` or omitted means uncapped. A child org's key
         cannot create projects (nesting is one level deep) →
-        `400 PARENT_REQUIRED`.
+        `400 PARENT_REQUIRED`. An account whose plan limits its
+        projects and has none left → `403 PLAN_LIMIT_REACHED`.
       operationId: createProject
       deprecated: true
       x-mint:
@@ -2661,6 +2664,8 @@ paths:
               schema: { $ref: '#/components/schemas/Project' }
         '400':
           description: "VALIDATION_ERROR: bad body; or PARENT_REQUIRED: a child org's key cannot create projects."
+        '403':
+          description: "PLAN_LIMIT_REACHED: the account's plan includes no more projects; `details` names the limit, the plan and the plan that lifts it."
   /projects/{projectId}:
     parameters:
       - $ref: '#/components/parameters/ProjectId'

@@ -74,8 +74,9 @@ for routing a touch back to the campaign that produced it — and
 
 Subscribe to specific event types, the `sequence.*` wildcard, the
 `sequence.connection.*` sub-wildcard, `table.*`, `job.*`,
-`client_workspace.*`, `sender.*`, `credits.*`, or `*` (everything,
-including future event types).
+`client_workspace.*`, `sender.*`, `credits.*`, or `*` (every event,
+including future ones, except Autopilot's, `contact.created`,
+`contact.updated`, `contact.stage_changed`, and `company.stage_changed`).
 
 ## Client workspaces
 

@@ -15,7 +15,7 @@ curl https://origami.chat/api/v3/account \
 ```
 
 That returns your plan, capability flags, how many agent runs you can have in
-flight at once, and your project counts. Capability flags matter — features like
+flight at once, and how many client workspaces you have (`projects.count`). Capability flags matter — features like
 sender warmup are plan-gated and return `409 WARMUP_UNAVAILABLE` if yours
 doesn't include them.
 
@@ -188,7 +188,9 @@ Job itself — see [cost on the Job object](/v3/jobs#cost).
 
 ### Auto-reload and reloads
 
-These need an agency admin key.
+These are agency-level: a client-workspace key cannot call them. Reading the
+auto-reload setting works with any agency key; changing it and reloading need
+an admin key.
 
 ```bash
 curl -X POST https://origami.chat/api/v3/account/credits/reloads \
@@ -199,11 +201,12 @@ curl -X POST https://origami.chat/api/v3/account/credits/reloads \
 ```
 
 ```json
-{ "object": "credit_reload", "packs": 23, "added_cents": 50600, "amount_card_cents": 50600, "invoice_id": "in_1Q…" }
+{ "object": "credit_reload", "packs": 23, "added_cents": 50600, "amount_card_cents": …, "invoice_id": "in_1Q…" }
 ```
 
 - Credits come in packs of 1,000 ($22.00), so `add_cents` rounds **up** to
-  whole packs and the answer says what was added. `_card_cents` is real card
+  whole packs and the answer says what was added. The card is charged the
+  packs' price at your account's rate. `_card_cents` is real card
   money (the receipt), not Origami money. One reload adds at most 220,000 cents
   ($2,200).
 - An `Idempotency-Key` is required. Resending the same key returns the first
@@ -251,8 +254,8 @@ curl -X POST https://origami.chat/api/v3/account/client-workspaces \
   "name": "Northwind",
   "website": "northwind.io",
   "created_via": "api",
-  "owner": null,
-  "budget": { "monthly_cents": 30000, "used_cents": 0, "resets_at": "2026-12-15T00:00:00Z" },
+  "owner": { "name": "API" },
+  "budget": { "monthly_cents": 30000, "used_cents": 0, "resets_at": "2026-12-15" },
   "status": "needs_setup",
   "status_detail": null,
   "meetings_30d": 0,
@@ -275,8 +278,8 @@ so it reads back as sent; `used_cents` is rounded up, as the app shows it.
 | Close one (previews `{ lists, rows, chats, campaigns }` without `confirm=true`) | [`DELETE …/{client_workspace_id}`](/v3/reference/account-client-workspaces-delete) |
 | Invite, list, or remove client logins | [`…/logins`](/v3/reference/account-client-workspaces-logins-create) |
 
-Create, update, and close need an admin key that is not bound to a client
-workspace. Create returns `403 PLAN_LIMIT_REACHED` once your plan's number is
+Create, update, close, pause, resume, and bulk budgets need an admin key that
+is not bound to a client workspace. Create returns `403 PLAN_LIMIT_REACHED` once your plan's number is
 used (the agency's own business counts as one; `details.upgrade_to` names the
 plan that lifts it, with an `upgrade-plan` handoff). An unknown id returns
 `404 CLIENT_WORKSPACE_NOT_FOUND`.
@@ -313,7 +316,7 @@ unbound admin key.
 ### Acting inside a client workspace
 
 Add `Origami-Client-Workspace: <client_workspace_id>` to any Leads, Send, Jobs,
-chats, exclusion-list, or senders call, or create a
+chats, exclusion-list, or senders call, or to credits usage, or create a
 [client-workspace key](#api-keys) that can never leave it. Leaving the header
 off acts on the agency's own workspace. See
 [conventions](/v3/conventions#acting-inside-a-client-workspace) for the details.
@@ -375,9 +378,9 @@ webhook management, key management, and domain purchase.
 Pass `client_workspace_id` (old name `project_id`) to bind the key to one client
 workspace permanently. Every key body echoes both `client_workspace_id` and
 `project_id` — the same id, or `null` on an unbound key. A bound key runs the
-calls the header reaches, inside its workspace, and reads
-`/account/client-workspaces`, where it sees only its own. Every other
-agency-level Account operation (org, credits, rate limits, client workspace
+calls the header reaches (credits usage included), inside its workspace, and
+reads `/account/client-workspaces`, where it sees only its own. Every other
+agency-level Account operation (org, credit balance, auto-reload, reloads, rate limits, client workspace
 writes, projects, domains, mailboxes, webhooks, keys) refuses it with
 `403 FORBIDDEN`.
 

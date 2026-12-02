@@ -70,7 +70,7 @@ client workspace's id is the old project id. Sending both headers with different
 ids returns `400 CLIENT_WORKSPACE_HEADER_CONFLICT`.
 
 On v3 the header applies to Leads, Send, Jobs, and — within Account — chats,
-exclusion lists, and senders. Client workspace management, org reads, domains,
+exclusion lists, senders, and credits usage. Client workspace management, org reads, domains,
 mailboxes, webhooks, and API-key routes stay agency-level.
 
 On v2 two surfaces ignore it: `/projects/*` always manages projects from the
@@ -115,8 +115,8 @@ budget. A hard budget pauses the workspace once it is used.
 ## Rate limits
 
 Limits apply per client IP and per workspace. The agency's own workspace and
-each client workspace have their own per-organization bucket, on v1, v2, and v3
-alike.
+each client workspace have their own per-organization bucket on v2 and v3. v1
+cannot act inside a client workspace, so it always spends the agency's bucket.
 
 | Scope | Limit |
 |-------|-------|
@@ -126,7 +126,8 @@ alike.
 
 While an agency and its client workspaces together use 80% of 100 requests a
 minute, each workspace that called in the last minute is held to an even share
-of 100 (at least 10), so one busy client cannot crowd out the rest.
+of 100 (at least 10), so one busy client cannot crowd out the rest. This
+applies on v2 and v3; v1 traffic is not held to a share.
 
 The scarce resource for agent work is the concurrent-run slot — exceeding it
 returns `429` with `code: "CONCURRENT_LIMIT_EXCEEDED"` and a `Retry-After`
@@ -151,7 +152,8 @@ that workspace's bucket or share.
 
 v3 also exposes per-bucket standing at [`GET /account/rate-limits`](/v3/reference/account-rate-limits-get)
 (org / expensive / insert / ip) for the workspace the call acts in. Traffic on
-v1, v2, and v3 shares the same underlying per-workspace allowance.
+v1, v2, and v3 shares the same underlying per-workspace allowance (v1 always
+uses the agency's).
 
 <Info>
   Rate limits use a sliding window. If you hit the limit, honor `Retry-After`
