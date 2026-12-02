@@ -69,9 +69,17 @@ info:
     there, never rejected), and `/account` / `/account/*` are always
     parent-scoped (the header is ignored there too).
 
+    Projects are now called **client workspaces**, and
+    **`Origami-Client-Workspace: <id>`** is the same header under the new
+    name (a client workspace's id is the project id). Sending both
+    headers with different ids → `400 CLIENT_WORKSPACE_HEADER_CONFLICT`.
+
     The header fails closed: a malformed id →
     `400 VALIDATION_ERROR`; an unknown, cross-parent, or deleted
-    project → `404 PROJECT_NOT_FOUND`. The plan gate (`canUseApi`)
+    project → `404 PROJECT_NOT_FOUND` (`404 CLIENT_WORKSPACE_NOT_FOUND`
+    when you sent `Origami-Client-Workspace`). A call that would spend
+    or send inside a paused client workspace →
+    `409 CLIENT_WORKSPACE_PAUSED`. The plan gate (`canUseApi`)
     stays keyed to the parent; the per-organization request limit is the
     project's own (see Rate limits), and the concurrent-agent pool is
     shared across the whole parent.
@@ -133,8 +141,9 @@ info:
     | Per organization | **100 requests / minute** |
     | Concurrent runs (per organization) | **plan-tunable** (1 on starter, 3 on pro, 10 on scale, 20 on ultra, unlimited on enterprise) |
 
-    Each project has its own per-organization limit, as the parent does.
-    While the parent and its projects together use 80 requests in a
+    Each client workspace (project) has its own per-organization limit,
+    as the parent does. While the parent and its client workspaces
+    together use 80 requests in a
     minute, each one active in that minute is held to an even share of
     100 (at least 10).
 
@@ -177,7 +186,11 @@ info:
     missing or cross-org campaign id), `SEQUENCE_NOT_FOUND` (404:
     missing or cross-org sequence id), and `PROJECT_NOT_FOUND` (404:
     the `x-origami-project` header names an unknown, cross-parent, or
-    deleted project). `FORBIDDEN` (403): the API key is limited to the
+    deleted project; `CLIENT_WORKSPACE_NOT_FOUND` when the
+    `Origami-Client-Workspace` header was sent),
+    `CLIENT_WORKSPACE_HEADER_CONFLICT` (400: the two headers name
+    different ids), `CLIENT_WORKSPACE_PAUSED` (409: the call would spend
+    or send inside a paused client workspace). `FORBIDDEN` (403): the API key is limited to the
     Autopilot API (Autopilot or Budget access without Full API) and cannot
     call v2, or the key is project-bound and cannot call v2.
 
@@ -2975,7 +2988,10 @@ components:
         scoped to that project under the API key's parent org; absent →
         the request acts on the parent. Malformed id →
         `400 VALIDATION_ERROR`; unknown / cross-parent / deleted →
-        `404 PROJECT_NOT_FOUND`. The plan gate stays on the parent and
+        `404 PROJECT_NOT_FOUND`. `Origami-Client-Workspace` is the same
+        header under its new name (`404 CLIENT_WORKSPACE_NOT_FOUND` on a
+        miss); different ids in the two → `400
+        CLIENT_WORKSPACE_HEADER_CONFLICT`. The plan gate stays on the parent and
         the per-organization rate limit is the project's own; billing
         draws on the parent wallet, subject to the project's optional
         budget cap.
