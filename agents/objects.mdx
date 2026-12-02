@@ -135,13 +135,19 @@ for details.
   A recurring agent that runs on a cron schedule. Full CRUD plus
   enable/disable, manual trigger, and run history under
   [`/scheduled-agents`](/agents/reference/list-scheduled-agents).
+  `maxSpendCents` caps each run's spend in Origami cents (the cents twin of
+  `budgetCredits`). An agency admin key can list with `scope=all` to see the
+  agency's scheduled agents and every client workspace's, each tagged with
+  `clientWorkspaceId`.
 </ResponseField>
 
 ## Data: workspaces, tables, rows
 
 <ResponseField name="Workspace" type="object">
-  A container for tables, documents, agents, and campaigns. Agents auto-create
-  one when you don't supply a `workspaceId`. Endpoints:
+  A container for tables, documents, agents, and campaigns. Workspaces are
+  deprecated, and agents no longer create one. An agent's `workspace` object is
+  its session container, and its `id` is a chat-session id that any
+  `workspaceId` parameter accepts. Endpoints:
   [`GET /workspaces`](/agents/reference/list-workspaces),
   [`POST /workspaces`](/agents/reference/create-workspace),
   [`GET /workspaces/{workspaceId}`](/agents/reference/get-workspace),
