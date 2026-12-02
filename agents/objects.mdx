@@ -90,6 +90,10 @@ one project works only on v3; v2 returns `403 FORBIDDEN` for it.
   [`GET`](/agents/reference/get-project) /
   [`PATCH`](/agents/reference/update-project) /
   [`DELETE /projects/{projectId}`](/agents/reference/delete-project).
+  These routes are deprecated: every answer carries `Deprecation: true` and a
+  `Link` to their successor under `/api/v3/account/client-workspaces`. Creating,
+  updating, and deleting a project needs an admin key; a member key gets
+  `403 FORBIDDEN`.
 </ResponseField>
 
 <ResponseField name="Account" type="object">

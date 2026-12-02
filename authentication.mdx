@@ -133,7 +133,7 @@ The scarce resource for agent work is the concurrent-run slot — exceeding it
 returns `429` with `code: "CONCURRENT_LIMIT_EXCEEDED"` and a `Retry-After`
 header.
 
-When rate-limited, the API returns `429 Too Many Requests`. Responses carry
+When rate-limited, the API returns `429 Too Many Requests`; the per-organization limit's body carries `code: "RATE_LIMITED"`. Responses carry
 usage headers so you can track quota proactively:
 
 | Header | Description |

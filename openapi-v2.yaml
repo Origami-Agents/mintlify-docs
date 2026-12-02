@@ -1079,7 +1079,8 @@ paths:
         `{ slug: value }` rows (deliberately unstamped); `?format=csv`
         streams CSV. Supports slug-keyed `filters` / `sort` JSON and cursor
         pagination; this endpoint allows `limit` up to **200**. On a
-        campaign's lead table, rows not yet delivered to you are omitted.
+        campaign's lead table, rows not yet delivered to you are omitted. A
+        value an add-on found that you have not bought reads as empty.
       operationId: listRows
       deprecated: true
       x-mint:
@@ -1384,7 +1385,8 @@ paths:
       summary: Fetch one row
       description: |
         A row of a campaign's lead table that has not been delivered to you
-        yet returns `404 ROW_NOT_FOUND`.
+        yet returns `404 ROW_NOT_FOUND`. A value an add-on found that you
+        have not bought reads as empty.
       operationId: getRow
       deprecated: true
       x-mint:
@@ -1406,7 +1408,8 @@ paths:
       summary: Fetch one cell
       description: |
         A cell of a campaign lead-table row that has not been delivered to
-        you yet returns `404 ROW_NOT_FOUND`.
+        you yet returns `404 ROW_NOT_FOUND`. A value an add-on found that you
+        have not bought reads as empty.
       operationId: getCell
       deprecated: true
       x-mint:
@@ -2251,6 +2254,7 @@ paths:
                       dryRun: { type: boolean, const: true }
                       campaignId: { type: string, format: uuid }
                       wouldLaunch: { type: boolean, const: true }
+        '403': { description: "PLAN_LIMIT_REACHED: the plan's number of the account's own campaigns is already running (campaigns Autopilot created do not count), so nothing was launched; `details` names the limit, the plan and the plan that lifts it, plus `campaign_names` for the running campaigns." }
         '404': { description: CAMPAIGN_NOT_FOUND. }
         '409': { description: 'NO_SENDING_ACCOUNT: a required channel has no active sending account. Details carry `missingChannels` (array of channel names); connect the accounts, then retry. NO_MESSAGING: the campaign''s people have no messages written and nothing will write them; write the messaging, then retry.' }
   /campaigns/{campaignId}/send:
@@ -2287,6 +2291,7 @@ paths:
                       dryRun: { type: boolean, const: true }
                       campaignId: { type: string, format: uuid }
                       wouldLaunch: { type: boolean, const: true }
+        '403': { description: "PLAN_LIMIT_REACHED: the plan's number of the account's own campaigns is already running (campaigns Autopilot created do not count), so nothing was launched; `details` names the limit, the plan and the plan that lifts it, plus `campaign_names` for the running campaigns." }
         '404': { description: CAMPAIGN_NOT_FOUND. }
         '409': { description: 'NO_SENDING_ACCOUNT: a required channel has no active sending account. Details carry `missingChannels` (array of channel names); connect the accounts, then retry. NO_MESSAGING: the campaign''s people have no messages written and nothing will write them; write the messaging, then retry.' }
   /campaigns/{campaignId}/pause:
@@ -2361,6 +2366,7 @@ paths:
                       dryRun: { type: boolean, const: true }
                       campaignId: { type: string, format: uuid }
                       wouldResume: { type: boolean }
+        '403': { description: "PLAN_LIMIT_REACHED: the plan's number of the account's own campaigns is already running (campaigns Autopilot created do not count), so nothing was resumed; `details` names the limit, the plan and the plan that lifts it, plus `campaign_names` for the running campaigns." }
         '404': { description: CAMPAIGN_NOT_FOUND. }
         '409': { description: 'NO_SENDING_ACCOUNT: a required channel has no active sending account. Details carry `missingChannels` (array of channel names); connect the accounts, then retry. NO_MESSAGING: the campaign''s people have no messages written and nothing will write them; write the messaging, then retry.' }
 
@@ -4216,10 +4222,15 @@ components:
           items: { type: string }
           description: |
             Answers the agent proposed, in the order it listed them.
-            For `single-choice` these are the agent's options; for
-            `confirm` it is the single-entry array `["Confirm"]`. This
-            is NOT a hard menu; the caller may always reply with any
-            free-text via the follow-up run (see `freeformOption`).
+            For `single-choice` these are the agent's options. For
+            `confirm` it is `["Confirm"]`, or, when the question gates an
+            act on the user's go-ahead, the single button's own words
+            (for example `["Approve and send"]`); sending those words back
+            is the same as pressing that button. This is NOT a hard menu;
+            the caller may always reply with any free-text via the
+            follow-up run (see `freeformOption`), and a go-ahead given in
+            other words counts too, since the act quotes the reply that was
+            sent.
             The field is here so a host LLM can bias its follow-up
             `prompt` toward what the agent expected.
         freeformOption:
