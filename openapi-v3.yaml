@@ -1258,11 +1258,11 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 19815838360
-                  description: Cap this Job's agent run at this many Origami cents. The cap
-                    refuses the next charge, so the run can go over by that one
-                    charge; result.stopped_by then reads spend_cap. Each answer
-                    to a needs_input question starts a new run with the same
-                    cap.
+                  description: Cap this Job's spend at this many Origami cents, across every run
+                    it makes. The cap refuses the next charge, so the Job can go
+                    over by that one charge; result.stopped_by then reads
+                    spend_cap. An answer to a needs_input question runs on what
+                    the cap has left, and finishes the Job when nothing is left.
               required:
                 - prompt
       responses:
@@ -4924,11 +4924,11 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 19815838360
-                  description: Cap this Job's agent run at this many Origami cents. The cap
-                    refuses the next charge, so the run can go over by that one
-                    charge; result.stopped_by then reads spend_cap. Each answer
-                    to a needs_input question starts a new run with the same
-                    cap.
+                  description: Cap this Job's spend at this many Origami cents, across every run
+                    it makes. The cap refuses the next charge, so the Job can go
+                    over by that one charge; result.stopped_by then reads
+                    spend_cap. An answer to a needs_input question runs on what
+                    the cap has left, and finishes the Job when nothing is left.
                 source:
                   type: string
                   enum:
@@ -5191,11 +5191,11 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 19815838360
-                  description: Cap this Job's agent run at this many Origami cents. The cap
-                    refuses the next charge, so the run can go over by that one
-                    charge; result.stopped_by then reads spend_cap. Each answer
-                    to a needs_input question starts a new run with the same
-                    cap.
+                  description: Cap this Job's spend at this many Origami cents, across every run
+                    it makes. The cap refuses the next charge, so the Job can go
+                    over by that one charge; result.stopped_by then reads
+                    spend_cap. An answer to a needs_input question runs on what
+                    the cap has left, and finishes the Job when nothing is left.
               required:
                 - instructions
       responses:
@@ -6066,11 +6066,11 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 19815838360
-                  description: Cap this Job's agent run at this many Origami cents. The cap
-                    refuses the next charge, so the run can go over by that one
-                    charge; result.stopped_by then reads spend_cap. Each answer
-                    to a needs_input question starts a new run with the same
-                    cap.
+                  description: Cap this Job's spend at this many Origami cents, across every run
+                    it makes. The cap refuses the next charge, so the Job can go
+                    over by that one charge; result.stopped_by then reads
+                    spend_cap. An answer to a needs_input question runs on what
+                    the cap has left, and finishes the Job when nothing is left.
                 source:
                   type: string
                   enum:
@@ -6550,11 +6550,11 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 19815838360
-                  description: Cap this Job's agent run at this many Origami cents. The cap
-                    refuses the next charge, so the run can go over by that one
-                    charge; result.stopped_by then reads spend_cap. Each answer
-                    to a needs_input question starts a new run with the same
-                    cap.
+                  description: Cap this Job's spend at this many Origami cents, across every run
+                    it makes. The cap refuses the next charge, so the Job can go
+                    over by that one charge; result.stopped_by then reads
+                    spend_cap. An answer to a needs_input question runs on what
+                    the cap has left, and finishes the Job when nothing is left.
               required:
                 - brief
       responses:
