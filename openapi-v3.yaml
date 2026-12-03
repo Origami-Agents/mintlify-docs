@@ -1337,6 +1337,8 @@ paths:
             enum:
               - app
               - api
+            description: How it was made. Client workspaces made over the API before
+              December 2026 count as app
         - name: q
           in: query
           required: false
