@@ -139,7 +139,7 @@ info:
     |-------|-------|
     | Per client IP | **300 requests / minute** |
     | Per organization | **100 requests / minute** |
-    | Concurrent runs (per organization) | **plan-tunable** (1 on starter, 3 on pro, 10 on scale, 20 on ultra, unlimited on enterprise) |
+    | Concurrent runs (per organization) | **plan-tunable** (1 on free, 10 on starter, 20 on pro, 50 on scale and ultra, unlimited on enterprise) |
 
     Each client workspace (project) has its own per-organization limit,
     as the parent does. While the parent and its client workspaces
