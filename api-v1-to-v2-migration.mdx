@@ -5,7 +5,8 @@ description: "Map every v1 Data API route to its canonical v2 equivalent."
 
 `/api/v1` keeps working — its routes, response shapes, headers, and
 status codes are unchanged, except that a key bound to one project gets `403 FORBIDDEN` on v1 and v2 and works only on v3 (a key limited to the Autopilot API, with Autopilot or Budget access but not Full API, also gets `403 FORBIDDEN` on v1, as on v2 and v3). There is **no time-boxed deprecation
-window** and no `Sunset` or `Deprecation` headers in this release. v1 stays fully
+window** and no `Sunset` or `Deprecation` headers on v1 in this release (v2's `/projects` routes do
+carry `Deprecation`, pointing at `/api/v3/account/client-workspaces`). v1 stays fully
 functional; a separate future change will introduce a dated sunset once consumers
 have migrated. This guide maps every v1 route to its canonical v2 equivalent so
 new integrations can target v2 directly.
@@ -41,8 +42,11 @@ new integrations can target v2 directly.
 These segments have no v1 equivalent:
 
 - **[Projects](/agents/reference/list-projects)** — child orgs under your parent
-  org, selected per request with the `x-origami-project` header. See
-  [authentication](/authentication#projects-and-the-x-origami-project-header).
+  org, now called client workspaces. Select one per request with the
+  `Origami-Client-Workspace` header (or its older name, `x-origami-project`).
+  The v2 `/projects` routes are deprecated in favor of v3's client workspace
+  routes. See
+  [authentication](/authentication#client-workspaces-and-the-origami-client-workspace-header).
 - **[Agents and runs](/agents)** — create, list, get, and archive agents; send
   and poll runs; cancel an active run; and bind existing documents or tables to a
   run with `attachments`.

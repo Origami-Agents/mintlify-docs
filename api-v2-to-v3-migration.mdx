@@ -36,7 +36,7 @@ is still the steer — but as a tag on specific operations, not the whole API.
 | `POST /campaigns/{id}/launch` | `POST /send/campaigns/{campaign_id}/launch` — real `dry_run`, typed 409 blockers |
 | `GET /senders` | `GET /account/senders` + manage ops (patch, IMAP connect, warmup, disconnect) |
 | `GET /account`, `/account/credits` | Same, plus `/account/credits/usage` and `/account/rate-limits` |
-| `GET /projects` … | `/account/projects` … |
+| `GET /projects` … | `/account/client-workspaces` … (`/account/projects` still works, deprecated) |
 | Workspaces / `workspaceId` | Gone from v3. Chats (`/account/chats`) are the conversation container; lists and campaigns are org-scoped and linked to chats |
 
 ## Renames and status folding
@@ -86,5 +86,5 @@ Job webhooks (`job.*`) and client `metadata` correlation · `result.row_ids` +
 rows `ids` filter (the CRM-sync loop) · cross-list dedup (`exclude_list_ids`) ·
 pool depth (`remaining_count`, `has_more`) · `relevance_weight` read/patch ·
 row status fields + `format=csv` · list funnel stats · bulk exclusion sync ·
-sender/domain/mailbox management · project-bound keys · approvals ops ·
+sender/domain/mailbox management · client-workspace keys · approvals ops ·
 joinable reply webhooks (`campaign_id`, row refs).

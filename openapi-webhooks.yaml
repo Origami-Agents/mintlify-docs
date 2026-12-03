@@ -621,6 +621,14 @@ components:
         - completed_at
         - counts
 
+    ClientWorkspaceId:
+      description: |
+        The client workspace the event happened in (its UUID, the same value
+        contact events carry as project_id), or null for the agency's own.
+        An agency's endpoints receive every client workspace's events.
+      type: [string, "null"]
+      format: uuid
+
     # Per-event envelopes. Each pins the `type` literal so receivers can
     # narrow on `type` and get the matching `data` shape.
 
@@ -633,6 +641,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/SendEventData"
       required: [type, id, timestamp, data]
@@ -646,6 +656,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/ReplyEventData"
       required: [type, id, timestamp, data]
@@ -659,6 +671,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/SendEventData"
       required: [type, id, timestamp, data]
@@ -672,6 +686,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/ConnectionAcceptedData"
       required: [type, id, timestamp, data]
@@ -685,6 +701,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/CommentPostedData"
       required: [type, id, timestamp, data]
@@ -698,6 +716,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/TableRunCompletedData"
       required: [type, id, timestamp, data]
@@ -711,6 +731,8 @@ components:
           $ref: "#/components/schemas/EnvelopeId"
         timestamp:
           $ref: "#/components/schemas/EventTimestamp"
+        client_workspace_id:
+          $ref: "#/components/schemas/ClientWorkspaceId"
         data:
           $ref: "#/components/schemas/WebhookTestData"
       required: [type, id, timestamp, data]

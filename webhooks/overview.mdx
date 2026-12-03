@@ -28,7 +28,8 @@ provisioning, and chat messages.
 
 Subscribe to specific types or the `job.*` wildcard. Payloads echo the
 `metadata` you passed when admitting the Job, so you can correlate
-without polling. `data.sequence` is a monotonic generation — ignore any
+without polling. They also carry `cost_cents` and `outcome` — see
+[how a Job ended](/v3/jobs#outcome). `data.sequence` is a monotonic generation — ignore any
 event whose sequence is not greater than the last one you processed for
 that `job_id`.
 
@@ -61,9 +62,49 @@ for routing a touch back to the campaign that produced it — and
 `sender.id`, the stable sender id from
 [`GET /api/v3/account/senders`](/v3/reference/account-senders-list).
 
+## Account events
+
+| Event | When it fires | Default in picker |
+|-------|---------------|-------------------|
+| `client_workspace.created` / `.paused` / `.resumed` / `.closed` | A client workspace was made, paused (by a person, a key, or its budget), resumed, or closed. `data` is the workspace as [`GET /account/client-workspaces/{client_workspace_id}`](/v3/reference/account-client-workspaces-get) returns it (`status: "closed"` on close). | on |
+| `client_workspace.budget_reached` / `.budget_warning` | A client workspace used its monthly budget, or 80% of it. Once per budget period. | on |
+| `client_workspace.status_changed` | A client workspace's stored status changed. It can lag the cause by up to 15 minutes. | on |
+| `sender.disconnected` | A connected mailbox or LinkedIn signed out: `sender_id`, `channel`, `label`, `disconnected_at`. | on |
+| `credits.low` | The balance fell below the account's low-balance alert (`balance_cents`, `threshold_cents`), once per crossing. Sent for the paying account's wallet: a client workspace billed to its agency reports the agency's balance (`client_workspace_id` null). | on |
+
 Subscribe to specific event types, the `sequence.*` wildcard, the
-`sequence.connection.*` sub-wildcard, `table.*`, `job.*`, or `*`
-(everything, including future event types).
+`sequence.connection.*` sub-wildcard, `table.*`, `job.*`,
+`client_workspace.*`, `sender.*`, `credits.*`, or `*` (every event,
+including future ones, except Autopilot's, `contact.created`,
+`contact.updated`, `contact.stage_changed`, and `company.stage_changed`).
+
+## Client workspaces
+
+Every envelope carries `client_workspace_id`: the client workspace the
+event happened in, or `null` for the agency's own (or an account without
+client workspaces). An agency's endpoints hear every client workspace's
+events, so route on it. It is the same value contact events carry as
+`project_id`.
+
+```json
+{
+  "type": "sequence.reply.received",
+  "id": "01J7C5K...",
+  "timestamp": "2026-06-08T12:34:56.789Z",
+  "client_workspace_id": null,
+  "data": { }
+}
+```
+
+## Changelog
+
+- **Client workspaces (2026-12).** Every event from a client workspace
+  now reaches the agency's endpoints. Before, only contact and job
+  events did, and replies, sequence, table, and Autopilot events from a
+  client workspace were dropped. An endpoint on `*` or a group wildcard
+  will see more traffic. Every envelope gains `client_workspace_id`;
+  payloads are unchanged. New events: `client_workspace.*`,
+  `sender.disconnected`, `credits.low`.
 
 ## Delivery guarantees
 

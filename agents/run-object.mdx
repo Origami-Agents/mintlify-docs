@@ -71,6 +71,21 @@ The full table objects for every table the run touched — the same shape as a s
 to see lead counts and table URLs without a second call. To read the actual rows, pass a
 table id to [`GET /api/v2/tables/{tableId}/rows`](/agents/reference/list-rows).
 
+## Cost and outcome
+
+Every run reports what it spent and how it ended, beside `status` (which keeps its values):
+
+| Field | Meaning |
+|-------|---------|
+| `costCents` | What the run spent, in Origami cents. `0` until it spends. |
+| `result` | `{ leadsAdded, rowsWritten }`: rows the run added, and rows added plus rows its enrichment cells wrote while it ran. |
+| `outcome` | `null` while running, then `done`, `stopped`, `failed`, or `cancelled`. |
+| `stoppedBy` | When `outcome` is `stopped`: `spend_cap` (the run's own `maxSpendCents`), `wallet_empty`, or `budget` (another hard budget, such as a client workspace's monthly cap). Treat an unknown value as "money stopped it". |
+| `changedTables` | Whether the run changed any table. Says nothing about campaigns or schedules. |
+| `tableWarnings` | `{ tableId, reason, fix }` for each table the run could not use as asked. |
+
+`request.maxSpendCents` echoes the cap the run was started with, or `null`.
+
 ## Optional projections
 
 `GET /api/v2/agents/{id}/runs/{runId}` takes an `include` query parameter — a comma-separated

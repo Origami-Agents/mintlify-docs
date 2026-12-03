@@ -1,6 +1,6 @@
 ---
 title: "Conventions"
-description: "The rules that hold on every endpoint: paging, errors, previews, retries, and project scoping."
+description: "The rules that hold on every endpoint: paging, errors, previews, retries, money, and client workspace scoping."
 ---
 
 Learn these once and every endpoint behaves the way you expect.
@@ -39,6 +39,13 @@ curl "https://origami.chat/api/v3/leads/lists?limit=50&cursor=$NEXT" \
   -H "Authorization: Bearer $ORIGAMI_API_KEY"
 ```
 
+An agency admin key can add `scope=all` to
+[`GET /leads/lists`](/v3/reference/leads-lists-list),
+[`GET /send/campaigns`](/v3/reference/send-campaigns-list), and
+[`GET /jobs`](/v3/reference/jobs-list) to list the agency's items and every
+client workspace's, each with `client_workspace_id` (`null` for the agency's
+own). Send it without the client workspace header.
+
 ## Slow work returns a Job
 
 Anything that can't finish inside a request returns `202` with a Job instead of
@@ -69,7 +76,7 @@ curl -X DELETE "https://origami.chat/api/v3/leads/lists/$LIST_ID?confirm=true" \
 ```
 
 `confirm=true` applies to deleting a [list](/v3/reference/leads-lists-delete),
-[project](/v3/reference/account-projects-delete), or
+[client workspace](/v3/reference/account-client-workspaces-delete), or
 [campaign](/v3/reference/send-campaigns-delete), removing a
 [campaign sender](/v3/reference/send-campaigns-senders-remove), clearing an
 [exclusion list](/v3/reference/account-exclusion-lists-people-clear) or a
@@ -103,6 +110,42 @@ curl -X POST https://origami.chat/api/v3/leads/searches \
 Use one key per logical operation — a UUID generated when your job starts, not
 per HTTP attempt.
 
+## Money is in cents
+
+Every amount is Origami dollars in cents — the same figure the app shows,
+rounded up — in a field ending `_cents`. Real card money ends `_card_cents`.
+
+- Amounts are whole cents. A price for one unit (per lead, per run) keeps 2
+  decimals (`0.22`).
+- Parts are rounded one by one, so a list of amounts can differ from its total
+  by a few cents.
+- Inputs accept either the `_cents` field or the old one. If you send both, the
+  `_cents` one wins.
+- Where the store keeps whole credits (Auto Lead Refill budgets, scheduled-agent
+  caps), the echo can read up to 2 cents under what you sent. An amount under one
+  credit (3 cents) is `400 AMOUNT_TOO_SMALL` with `details.minimum_cents`.
+
+The old credit fields still work and keep their units. Read the twin instead:
+
+| Old field (unit) | Read instead |
+| --- | --- |
+| `GET /account/credits` `balance` (credits) | `balance_cents` |
+| `credits_usage` `credits_spent`, `by_section.*` (credits) | `used_cents`, `by_section.*_cents` |
+| `/account/projects` `monthly_credit_cap`, `usage.spent`, `usage.reserved` (credits) | `monthly_cap_cents`, `usage.used_cents`, `usage.reserved_cents` |
+| Job `credits.spent` (credits) | `cost_cents` |
+| 402 `details.credits_required` / `credits_available` | `details.required_cents` / `available_cents` |
+| list `credits.lifetime_used` (credits) | `credits.lifetime_used_cents` |
+| list stats `credits.per_lead`, `per_qualified_lead`, `sourcing_total` | the same names ending `_cents` |
+| campaign settings `auto_lead_refill_budget_credits` | `auto_lead_refill_budget_cents` |
+| template go-ahead `credits`, `reaches[].credits` | `cost_cents`, `reaches[].cost_cents` |
+| domain `price_cents`, `renewal_price_cents` (card) | `price_card_cents`, `renewal_price_card_cents` |
+| domain purchase `total_cents`, `line_items[].amount_cents`, `renewal_amount_cents` (card) | the same names ending `_card_cents` |
+| reload input `amount_cents` (Origami cents) | `add_cents` |
+
+List stats also carry an `unavailable` map naming each figure that is a gap
+rather than a real zero, with the reason
+(`{"credits.per_lead": "no_charges_linked_to_table"}`).
+
 ## Errors have one shape
 
 ```json
@@ -130,42 +173,61 @@ to whoever owns the account rather than treating it as a hard failure.
 | `400 VALIDATION_ERROR` | Bad or unknown field. The `details` object says which. |
 | `401` | Missing, revoked, or malformed API key. |
 | `402 SUBSCRIPTION_REQUIRED` | Your plan doesn't include API access. |
-| `403` | A `member` key hit an admin-only operation, a key with Autopilot or Budget access but not Full API called a v3 endpoint, or a key bound to one project called an operation outside that project. |
-| `404` | Wrong id, or the resource is in a different project. |
-| `409` | A state conflict — the `code` names it, e.g. `SEARCH_BUSY`, `NO_TEMPLATE`, `JOB_NOT_CANCELLABLE`. |
+| `403` | A `member` key hit an admin-only operation, a key with Autopilot or Budget access but not Full API called a v3 endpoint, or a key bound to one client workspace called an operation outside that workspace. |
+| `404` | Wrong id, or the resource is in a different client workspace. |
+| `409` | A state conflict — the `code` names it, e.g. `SEARCH_BUSY`, `NO_TEMPLATE`, `JOB_NOT_CANCELLABLE`, `CLIENT_WORKSPACE_PAUSED`, `BUDGET_USED`. |
 | `429` | Rate limited or out of agent-run slots. Honor `Retry-After`. |
 
-## Scoping to a project
+## Acting inside a client workspace
 
-Keys are parent-wide unless created with a `project_id`
+A client workspace (formerly a project) is a child org billed to the agency.
+Keys act on the agency unless created with a `client_workspace_id`
 ([`POST /account/keys`](/v3/reference/account-keys-create)). Send
-`x-origami-project: <project_id>` to act inside a child project instead of the
-parent:
+`Origami-Client-Workspace: <client_workspace_id>` to act inside one instead:
 
 ```bash
 curl https://origami.chat/api/v3/leads/lists \
   -H "Authorization: Bearer $ORIGAMI_API_KEY" \
-  -H "x-origami-project: 3f1c9b2a-0e5d-4a77-9c11-2b6d8e4f5a90"
+  -H "Origami-Client-Workspace: 3f1c9b2a-0e5d-4a77-9c11-2b6d8e4f5a90"
 ```
 
-The header applies to Leads, Send, Jobs, and — within Account — chats and
-exclusion lists. It is ignored by project management, org reads, senders,
-domains, mailboxes, webhooks, and API-key routes, which are always
-parent-scoped.
+The header applies to Leads, Send, Jobs, and — within Account — chats,
+exclusion lists, senders, and credits usage. Leaving it off acts on the agency's own
+workspace. Client workspace management, org reads, domains, mailboxes,
+webhooks, and API-key routes stay agency-level.
 
-A key bound to one project always acts inside that project, with or without the
-header. Sending a different project id returns `404 PROJECT_NOT_FOUND`. The
-parent-scoped operations above return `403 FORBIDDEN` for that key, and so do
-v1 and v2.
+The old `x-origami-project` header is the same thing under its old name.
+Sending both with different ids returns `400 CLIENT_WORKSPACE_HEADER_CONFLICT`.
+
+A key bound to one client workspace always acts inside it, with or without the
+header. Sending a different id returns `404`. The agency-level operations above
+return `403 FORBIDDEN` for that key, and so do v1 and v2.
 
 ## Rate limits
 
-300 requests/minute per IP and 100/minute per organization, both keyed to the
-parent org even for project-scoped requests. The binding constraint for agent
-work is usually concurrent runs, not requests — exceeding that returns
-`429 CONCURRENT_LIMIT_EXCEEDED`.
+Buckets are per workspace — the agency's own and each client workspace's:
+
+| Bucket | Limit |
+| --- | --- |
+| Overall | 100/minute |
+| Expensive (agent runs, fetch-more, enrich, drafts, examples, domain purchase) | 10/minute |
+| Inserts | 10/minute |
+
+A separate limit of 300 requests/minute applies per client IP.
+
+While an agency and its client workspaces together use 80% of 100/minute, each
+workspace that called in the last minute is held to an even share of the
+overall bucket (at least 10/minute), so one busy client cannot crowd out the
+rest. The binding constraint for agent work is usually concurrent runs, not
+requests — exceeding that returns `429 CONCURRENT_LIMIT_EXCEEDED`.
+
+Every response carries `RateLimit-Limit`, `RateLimit-Remaining`, and
+`RateLimit-Reset` (seconds) for the bucket closest to running out — pace on
+those. A `429` carries `Retry-After` and per-bucket `X-RateLimit-*` headers, and
+`scope: "client_workspace"` in its limit when it was that workspace's bucket or
+share.
 
 Check where you stand at any time with
-[`GET /account/rate-limits`](/v3/reference/account-rate-limits-get). Full
-details, including response headers, are in
+[`GET /account/rate-limits`](/v3/reference/account-rate-limits-get), which reads
+the standing of the workspace the call acts in. Full details are in
 [authentication](/authentication#rate-limits).

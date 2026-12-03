@@ -1,7 +1,7 @@
 ---
 title: "Set up the account"
 sidebarTitle: "Account"
-description: "Senders, domains, credits, exclusions, projects, webhooks, and keys."
+description: "Senders, domains, credits, exclusions, client workspaces, webhooks, and keys."
 ---
 
 Account holds everything Leads and Send depend on. Most of it you configure once
@@ -15,7 +15,7 @@ curl https://origami.chat/api/v3/account \
 ```
 
 That returns your plan, capability flags, how many agent runs you can have in
-flight at once, and your project counts. Capability flags matter — features like
+flight at once, and how many client workspaces you have (`projects.count`). Capability flags matter — features like
 sender warmup are plan-gated and return `409 WARMUP_UNAVAILABLE` if yours
 doesn't include them.
 
@@ -142,19 +142,19 @@ Adds are idempotent upserts, up to 1,000 per call. An entry with nothing
 matchable in it returns `UNMATCHABLE_IDENTIFIER` — an email, a LinkedIn slug, or
 a company domain is enough.
 
-Each organization has one exclusion list. A project can either share its
-parent's or keep a private one:
+Each organization has one exclusion list. A client workspace can either share
+its agency's or keep a private one:
 
 ```bash
 curl -X PATCH https://origami.chat/api/v3/account/exclusion-lists \
   -H "Authorization: Bearer $ORIGAMI_API_KEY" \
-  -H "x-origami-project: $PROJECT_ID" \
+  -H "Origami-Client-Workspace: $CLIENT_WORKSPACE_ID" \
   -H "Content-Type: application/json" \
   -d '{"source": "project"}'
 ```
 
-Agencies usually want `project` so one client's suppression list never leaks
-into another's. [`GET /account/exclusion-lists`](/v3/reference/account-exclusion-lists-get)
+Agencies usually want `project` (the client workspace's own list) so one
+client's suppression list never leaks into another's. [`GET /account/exclusion-lists`](/v3/reference/account-exclusion-lists-get)
 tells you which is in effect and how many entries it holds.
 
 ## Credits
@@ -165,31 +165,168 @@ curl https://origami.chat/api/v3/account/credits \
 ```
 
 The balance is reservation-aware: credits committed to running Jobs are already
-subtracted, so what you see is what you can actually spend. For a monthly
-breakdown by section, use
-[`GET /account/credits/usage?period=2026-08`](/v3/reference/account-credits-usage).
+subtracted, so what you see is what you can actually spend. Read
+`balance_cents` — every amount comes in Origami cents (the dollars the app
+shows) in a field ending `_cents`; see [money on the wire](/v3/conventions#money-is-in-cents).
+
+For spend over a window, with a per-section and per-client-workspace breakdown,
+use [`GET /account/credits/usage`](/v3/reference/account-credits-usage):
+
+| Query | Window |
+| --- | --- |
+| `?period=2026-08` | A calendar month (this one by default) |
+| `?period=current_budget_period` | Resets on the billing date, like client workspace budgets |
+| `?from=2026-11-01&to=2026-12-01` | Any window (`to` is exclusive) |
+
+`by_client_workspace` is `{ from, to, items: [{ id, name, spent_cents }] }`.
+With no window asked for, it covers the current budget period. Each amount
+rounds on its own, so the parts can differ from the total by a few cents. With
+`Origami-Client-Workspace`, you get that workspace only.
 
 Reads never cost anything. Sourcing and enrichment do. Per-Job spend is on the
-Job itself — see [credits on the Job object](/v3/jobs#credits).
+Job itself — see [cost on the Job object](/v3/jobs#cost).
 
-## Projects
+### Auto-reload and reloads
 
-A project is a child organization with its own lists, campaigns, and chats. One
-per client, if you run an agency.
+These are agency-level: a client-workspace key cannot call them. Reading the
+auto-reload setting works with any agency key; changing it and reloading need
+an admin key.
 
 ```bash
-curl -X POST https://origami.chat/api/v3/account/projects \
+curl -X POST https://origami.chat/api/v3/account/credits/reloads \
   -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+  -H "Idempotency-Key: 5b2e9a4c-7d1f-4e3a-9c6b-0f8d2a1e7b35" \
   -H "Content-Type: application/json" \
-  -d '{"name": "Northwind", "monthly_credit_cap": 5000, "enforcement": "hard"}'
+  -d '{"add_cents": 50000}'
 ```
 
-`hard` enforcement blocks spend at the cap; `soft` tracks it and lets work
-through. Credits still come from the parent's wallet either way.
+```json
+{ "object": "credit_reload", "packs": 23, "added_cents": 50600, "amount_card_cents": …, "invoice_id": "in_1Q…" }
+```
 
-Then scope requests with the `x-origami-project` header — see
-[conventions](/v3/conventions#scoping-to-a-project) for exactly which routes
-honor it.
+- Credits come in packs of 1,000 ($22.00), so `add_cents` rounds **up** to
+  whole packs and the answer says what was added. The card is charged the
+  packs' price at your account's rate. `_card_cents` is real card
+  money (the receipt), not Origami money. One reload adds at most 220,000 cents
+  ($2,200).
+- An `Idempotency-Key` is required. Resending the same key returns the first
+  reload's answer unchanged.
+- Reloads are off until an admin turns on **Let API keys reload credits** in
+  **Settings → Billing → Auto-reload** (`403 API_RELOADS_OFF` until then).
+- Reloads and auto-reload share the monthly card limit: a reload past it is
+  `409 RELOAD_LIMIT_REACHED`. One sent while another reload or auto-reload is
+  charging is `409 RELOAD_IN_PROGRESS` — retry in a few minutes.
+- No saved card is `402 NO_PAYMENT_METHOD` with a `billing` handoff. A declined
+  card, or a bank asking to confirm, is `402 PAYMENT_FAILED` (with an
+  `sca-confirm` handoff for the latter).
+
+[`GET`](/v3/reference/account-credits-auto-reload-get) and
+[`PATCH /account/credits/auto-reload`](/v3/reference/account-credits-auto-reload-patch)
+read and change the same auto-reload setting as the app: `enabled`,
+`below_cents`, `add_cents`, `monthly_limit_card_cents`, and
+`low_balance_alert_cents` (when `credits.low` fires; $2.20 by default). Stored
+values echo back: a threshold keeps whole credits and a card limit whole packs,
+so they can read up to a pack lower than sent.
+
+## Client workspaces
+
+A client workspace (formerly a project) is a separate business an agency runs:
+its own memory, senders, contacts, and campaigns, spending from the agency's
+balance up to an optional monthly budget. Its id is the old project id. In the
+app, they live in **Settings → Client workspaces**.
+
+```bash
+curl -X POST https://origami.chat/api/v3/account/client-workspaces \
+  -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Northwind",
+    "website": "northwind.io",
+    "start_from": "blank",
+    "budget": { "monthly_cents": 30000 }
+  }'
+```
+
+```json
+{
+  "object": "client_workspace",
+  "id": "3f1c9b2a-0e5d-4a77-9c11-2b6d8e4f5a90",
+  "name": "Northwind",
+  "website": "northwind.io",
+  "created_via": "api",
+  "owner": { "name": "API" },
+  "budget": { "monthly_cents": 30000, "used_cents": 0, "resets_at": "2026-12-15" },
+  "status": "needs_setup",
+  "status_detail": null,
+  "meetings_30d": 0,
+  "paused_at": null,
+  "paused_by": null,
+  "created_at": "2026-12-02T18:04:01Z"
+}
+```
+
+`start_from` is `blank` (the default) or `agency_memory`. Money is Origami
+dollars in cents: `monthly_cents: 100000` is $1,000. A budget is stored exactly,
+so it reads back as sent; `used_cents` is rounded up, as the app shows it.
+
+| Task | Call |
+| --- | --- |
+| List, newest first (`created_via=app\|api`, `q=` to search) | [`GET /account/client-workspaces`](/v3/reference/account-client-workspaces-list) |
+| Rename, change the website, or set or remove (`null`) the budget | [`PATCH …/{client_workspace_id}`](/v3/reference/account-client-workspaces-patch) |
+| Pause or resume | [`POST …/pause`](/v3/reference/account-client-workspaces-pause), [`POST …/resume`](/v3/reference/account-client-workspaces-resume) |
+| Set several budgets at once, all or nothing | [`PUT /account/client-workspaces/budgets`](/v3/reference/account-client-workspaces-budgets-set) |
+| Close one (previews `{ lists, rows, chats, campaigns }` without `confirm=true`) | [`DELETE …/{client_workspace_id}`](/v3/reference/account-client-workspaces-delete) |
+| Invite, list, or remove client logins | [`…/logins`](/v3/reference/account-client-workspaces-logins-create) |
+
+Create, update, close, pause, resume, and bulk budgets need an admin key that
+is not bound to a client workspace. Create returns `403 PLAN_LIMIT_REACHED` once your plan's number is
+used (the agency's own business counts as one; `details.upgrade_to` names the
+plan that lifts it, with an `upgrade-plan` handoff). An unknown id returns
+`404 CLIENT_WORKSPACE_NOT_FOUND`.
+
+### Pause and budgets
+
+- **Pause.** A paused workspace spends nothing — any spend answers
+  `409 CLIENT_WORKSPACE_PAUSED` — and sends nothing: campaigns, auto-replies,
+  referrals, Autopilot, and scheduled agents all wait. Messages already
+  scheduled go out after the resume. The inbox, reading, and editing keep
+  working. Refusals can start up to 30 seconds after the pause.
+- **Budgets pause too.** A hard budget pauses its workspace once it is used
+  (`status: "budget_used"`) until the period resets or someone raises the cap,
+  which lifts the pause at once. A manual pause is never replaced by a budget
+  one. Old soft caps never pause. Resuming a workspace that is over its budget
+  returns `409 BUDGET_USED` — raise the budget first.
+- **Status** is `active`, `paused`, `budget_used`, `needs_setup`, or
+  `needs_attention` (`status_detail` says what is broken). It is stored and
+  refreshed every 15 minutes, and at once on pause, resume, and budget changes,
+  so `needs_attention` can lag by up to 15 minutes.
+
+A Job stopped by a workspace's budget or pause fails with `BUDGET_USED` — see
+[how a Job ended](/v3/jobs#outcome).
+
+### Client logins
+
+Invite a client to one workspace with
+[`POST …/logins`](/v3/reference/account-client-workspaces-logins-create)
+`{ "email": "ops@northwind.io", "role": "view" }` (`view` or `edit`). They reach
+only the workspaces they are granted, never the agency. Someone already on the
+agency's team just gets access to that workspace. All login calls need an
+unbound admin key.
+
+### Acting inside a client workspace
+
+Add `Origami-Client-Workspace: <client_workspace_id>` to any Leads, Send, Jobs,
+chats, exclusion-list, or senders call, or to credits usage, or create a
+[client-workspace key](#api-keys) that can never leave it. Leaving the header
+off acts on the agency's own workspace. See
+[conventions](/v3/conventions#acting-inside-a-client-workspace) for the details.
+
+<Note>
+  `/account/projects` still works with the same bodies, plus `monthly_cap_cents`
+  beside `monthly_credit_cap` (and `used_cents` / `reserved_cents` inside
+  `usage`). Creating, changing, or deleting through it now needs an admin key.
+  Its answers carry `Deprecation: true` and a `Link` to `/account/client-workspaces`.
+</Note>
 
 ## Webhooks
 
@@ -214,6 +351,13 @@ it before trusting the payload.
 [`POST …/test`](/v3/reference/account-webhooks-test) sends a `webhook.test`
 event so you can confirm your endpoint works before real traffic depends on it.
 
+An agency's endpoints hear every client workspace's events. Every envelope
+carries `client_workspace_id` (`null` for the agency's own), so route on it.
+Subscribe to `client_workspace.*` (created, paused, resumed, closed,
+budget_reached, budget_warning at 80%, status_changed), `sender.disconnected`,
+and `credits.low` to follow client workspaces, sender sign-outs, and a low
+balance.
+
 <Card title="Webhooks guide" icon="webhook" href="/webhooks/overview" horizontal>
   Event catalog, signature verification, and retry behavior.
 </Card>
@@ -230,6 +374,15 @@ curl -X POST https://origami.chat/api/v3/account/keys \
 Like webhook secrets, the key is shown once. A key can't be created with a role
 above its creator's, and `member` keys get `403` on admin-only operations —
 webhook management, key management, and domain purchase.
+
+Pass `client_workspace_id` (old name `project_id`) to bind the key to one client
+workspace permanently. Every key body echoes both `client_workspace_id` and
+`project_id` — the same id, or `null` on an unbound key. A bound key runs the
+calls the header reaches (credits usage included), inside its workspace, and
+reads `/account/client-workspaces`, where it sees only its own. Every other
+agency-level Account operation (org, credit balance, auto-reload, reloads, rate limits, client workspace
+writes, projects, domains, mailboxes, webhooks, keys) refuses it with
+`403 FORBIDDEN`.
 
 One key per integration. Revoking one takes effect immediately.
 

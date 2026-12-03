@@ -156,17 +156,18 @@ self-identifying:
     Customers, competitors, churned accounts, anyone who asked to be left alone.
 
     **Comes from** [`POST /account/exclusion-lists/people`](/v3/reference/account-exclusion-lists-people-add)
-    and the matching companies endpoint. Each organization has one; a project
-    can either share its parent's or keep a private one.
+    and the matching companies endpoint. Each organization has one; a client
+    workspace can either share its agency's or keep a private one.
   </Accordion>
 
-  <Accordion title="Project — a child organization" icon="folder-tree">
-    A project isolates lists, campaigns, and chats — one per client, if you're
-    an agency. It draws on the parent's credit wallet and can carry a monthly
-    cap.
+  <Accordion title="Client workspace — a child organization" icon="folder-tree">
+    A client workspace (formerly a project) is a separate business an agency
+    runs: its own memory, senders, contacts, lists, campaigns, and chats. It
+    draws on the agency's balance and can carry a monthly budget that pauses it
+    once used.
 
-    **Comes from** [`POST /account/projects`](/v3/reference/account-projects-create).
-    Act inside one by sending `x-origami-project: <project_id>`.
+    **Comes from** [`POST /account/client-workspaces`](/v3/reference/account-client-workspaces-create).
+    Act inside one by sending `Origami-Client-Workspace: <client_workspace_id>`.
   </Accordion>
 
   <Accordion title="Chat — the in-app assistant, over the API" icon="messages-square">

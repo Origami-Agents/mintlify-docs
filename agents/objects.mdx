@@ -90,6 +90,10 @@ one project works only on v3; v2 returns `403 FORBIDDEN` for it.
   [`GET`](/agents/reference/get-project) /
   [`PATCH`](/agents/reference/update-project) /
   [`DELETE /projects/{projectId}`](/agents/reference/delete-project).
+  These routes are deprecated: every answer carries `Deprecation: true` and a
+  `Link` to their successor under `/api/v3/account/client-workspaces`. Creating,
+  updating, and deleting a project needs an admin key; a member key gets
+  `403 FORBIDDEN`.
 </ResponseField>
 
 <ResponseField name="Account" type="object">
@@ -104,7 +108,7 @@ one project works only on v3; v2 returns `403 FORBIDDEN` for it.
 
 To act inside a project, send the `x-origami-project: <projectId>` header on any
 request. Omit it to act on the parent. The `/projects/*`, `/account`, and
-`/account/*` endpoints ignore the header. See [authentication](/authentication#projects-and-the-x-origami-project-header)
+`/account/*` endpoints ignore the header. See [authentication](/authentication#client-workspaces-and-the-origami-client-workspace-header)
 for details.
 
 ## Agents and runs
@@ -131,13 +135,19 @@ for details.
   A recurring agent that runs on a cron schedule. Full CRUD plus
   enable/disable, manual trigger, and run history under
   [`/scheduled-agents`](/agents/reference/list-scheduled-agents).
+  `maxSpendCents` caps each run's spend in Origami cents (the cents twin of
+  `budgetCredits`). An agency admin key can list with `scope=all` to see the
+  agency's scheduled agents and every client workspace's, each tagged with
+  `clientWorkspaceId`.
 </ResponseField>
 
 ## Data: workspaces, tables, rows
 
 <ResponseField name="Workspace" type="object">
-  A container for tables, documents, agents, and campaigns. Agents auto-create
-  one when you don't supply a `workspaceId`. Endpoints:
+  A container for tables, documents, agents, and campaigns. Workspaces are
+  deprecated, and agents no longer create one. An agent's `workspace` object is
+  its session container, and its `id` is a chat-session id that any
+  `workspaceId` parameter accepts. Endpoints:
   [`GET /workspaces`](/agents/reference/list-workspaces),
   [`POST /workspaces`](/agents/reference/create-workspace),
   [`GET /workspaces/{workspaceId}`](/agents/reference/get-workspace),

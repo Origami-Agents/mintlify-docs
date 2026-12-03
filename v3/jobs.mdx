@@ -22,6 +22,8 @@ object, so you write the waiting logic once.
   "next_poll_at": "2026-08-25T18:05:12Z",
   "result": null,
   "credits": { "spent": 12.5, "settled": false },
+  "cost_cents": 28,
+  "outcome": null,
   "error": null,
   "needs_input": null,
   "chat_id": null,
@@ -40,6 +42,9 @@ object, so you write the waiting logic once.
 | `succeeded` | Done **including enrichment**. Result counts are final. |
 | `failed` | Terminal failure. See `error.code`. Some agent failures are retryable. |
 | `cancelled` | Cancel finished. Partial work is kept (`result.partial: true`). |
+
+Statuses never change meaning. To learn how a finished Job really ended, read
+[`outcome`](#outcome).
 
 `succeeded` is the important difference from v2. A v2 run could report
 `completed` while cells were still filling in. A v3 Job stays `running` through
@@ -62,7 +67,9 @@ curl "https://origami.chat/api/v3/jobs?status=running&target_type=list&target_id
 ```
 
 Pass `metadata` when you admit the Job so you can correlate the list (and the
-webhook) back to your own run id.
+webhook) back to your own run id. An agency admin key can add `scope=all` to
+list the Jobs of the agency and every client workspace, each with
+`client_workspace_id` (`null` for the agency's own).
 
 ## Webhooks
 
@@ -76,7 +83,7 @@ Subscribe to the `job.*` group instead of polling:
 | `job.needs_input` | Job paused for questions or a handoff |
 
 Payloads carry a compact summary (counts and resource ids), your `metadata`,
-and `credits`. They never include row-level data or `row_ids` — fetch those
+`credits`, `cost_cents`, and `outcome`. They never include row-level data or `row_ids` — fetch those
 with [`GET /jobs/{job_id}`](/v3/reference/jobs-get). See the
 [Job event reference](/webhooks/overview).
 
@@ -84,13 +91,49 @@ with [`GET /jobs/{job_id}`](/v3/reference/jobs-get). See the
 arrive out of order — ignore any event whose `sequence` is not greater than the
 last one you processed for that `job_id`.
 
-## Credits
+## Outcome
 
-`credits.spent` is this Job's spend alone. `settled: false` on a
-`quality: "accurate"` run means the number can still adjust down after
-delivered-lead settlement. Reconcile billing after `settled: true`.
+`outcome` sits beside `status` and says how the Job really ended. It is `null`
+until the Job is terminal.
 
-`credits` is `null` on operations that spend nothing.
+| Outcome | Meaning |
+| --- | --- |
+| `done` | The work finished. |
+| `no_op` | A sourcing Job that added no rows. |
+| `stopped` | Money ran out. `result.stopped_by` says which money. |
+| `failed` | The Job failed. See `error.code`. |
+| `cancelled` | The Job was cancelled. |
+
+`result.stopped_by` is `spend_cap` for your `max_spend_cents`, `budget` for
+another hard budget such as a client workspace's monthly budget, or
+`wallet_empty`. Treat a value added later as money too.
+
+## Cost
+
+`cost_cents` is this Job's spend alone, in Origami cents (the dollars the app
+shows, rounded up). It is always present — `0` when nothing was spent. While the
+Job is `running` it is a provisional running total. `cost_cents` replaces
+`credits.spent`, which still works in credits.
+
+`credits.settled: false` on a `quality: "accurate"` run means the number can
+still adjust down after delivered-lead settlement. Reconcile billing after
+`settled: true`.
+
+### Capping spend
+
+AGENT Jobs — searches, list fetches, custom enrichment, campaign drafts, and chat
+messages — take an optional `max_spend_cents`: a hard cap on the run's spend.
+The cap refuses the next charge, so a run can go over by that one charge;
+`result.stopped_by` then reads `spend_cap`. The cap covers the whole Job: each
+answer to a `needs_input` question resumes with only what the Job's earlier runs
+left, and an answer that finds nothing left finishes the Job with `stopped_by:
+"spend_cap"`.
+
+Their `result` always carries `leads_added`, `rows_written`, `changed_tables`
+(whether it wrote rows or ran enrichment; it says nothing about campaigns or
+schedules), `stopped_by`, and `table_warnings` (`{ table_id, reason, fix }`) for
+a list the run could not write, such as a hidden list feeding a campaign or a
+live campaign's own list.
 
 ## needs_input
 
@@ -121,6 +164,7 @@ Failed AGENT Jobs keep a retry signal on `error.code`:
 | `AGENT_STEP_CAP` | Yes |
 | `AGENT_TIMED_OUT` | Yes |
 | `AGENT_ERRORED` | No |
+| `BUDGET_USED` | Not until you act — the client workspace's monthly budget ran out or it was paused. Raise the budget or resume it first. A credit top-up does not help. |
 
 Retryable means re-running the same call on the same resources is reasonable.
 Don't create a fresh list and pay for the lookups twice.

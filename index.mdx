@@ -67,7 +67,7 @@ A few conventions hold across every v3 endpoint:
     Find leads with a brief, poll the Job, and read the rows back.
   </Card>
   <Card title="Authentication" icon="key" href="/authentication">
-    API keys, roles, rate limits, and project scoping.
+    API keys, roles, rate limits, and client workspace scoping.
   </Card>
   <Card title="Webhooks" icon="webhook" href="/webhooks/overview">
     Signed POSTs for sequencer activity, table runs, and Job transitions.
@@ -82,7 +82,7 @@ A few conventions hold across every v3 endpoint:
 
 <Note>
   v1 and v2 remain available with the same keys, with no removal date (a key
-  limited to the Autopilot API, or bound to one project, gets `403` on them). New
+  limited to the Autopilot API, or bound to one client workspace, gets `403` on them). New
   integrations should target v3. See the
   [v2 → v3](/api-v2-to-v3-migration) and [v1 → v2](/api-v1-to-v2-migration)
   migration guides.
