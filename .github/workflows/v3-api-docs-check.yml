@@ -1,0 +1,18 @@
+name: v3 API docs check
+
+# Fails a docs PR when a v3 operation in openapi-v3.yaml has no sidebar entry
+# or title, a sidebar entry has no operation, or a guide links to a missing page.
+
+on:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: python3 scripts/check-v3-sync.py
