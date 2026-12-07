@@ -10,7 +10,6 @@
 - `openapi-v3.yaml` is generated upstream in paper-crane. Do not hand-edit it — regenerate there, then run `python3 scripts/adjust-openapi-v3.py`
 - That script owns the plain-English page and sidebar titles for every v3 endpoint (the `TITLES` table). A new upstream operation prints a warning until you add one
 - Every v3 operation must have a sidebar entry in `docs.json` and a title. `python3 scripts/check-v3-sync.py` checks this (plus broken `/v3/reference/` links) and runs on every PR
-- The `v3 API docs sync` workflow copies the spec from paper-crane `main` every hour and opens a PR. It merges itself when the check passes; otherwise it stays open listing what to add. It reads paper-crane with the `PAPER_CRANE_TOKEN` secret
 - Webhook events are auto-generated from `openapi-webhooks.yaml` (sequencer + tables) and `openapi-webhooks-jobs.yaml` (v3 Job events)
 - Run `mint dev` to preview locally
 
