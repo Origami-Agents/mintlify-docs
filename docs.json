@@ -186,10 +186,63 @@
                   "POST /send/campaigns/{campaign_id}/approvals/reject",
                   "GET /send/replies",
                   "GET /send/replies/drafts/{ref}",
+                  "POST /send/replies/drafts/{ref}/regenerate",
+                  "POST /send/replies/drafts/{ref}/fill",
                   "POST /send/replies/drafts/{ref}/send",
                   "POST /send/sequences/{sequence_id}/messages"
                 ]
+              },
+              {
+                "group": "Tags, meetings & recommendations",
+                "pages": [
+                  "GET /send/tags",
+                  "GET /send/sequences/{sequence_id}/tags",
+                  "POST /send/sequences/{sequence_id}/tags",
+                  "DELETE /send/sequences/{sequence_id}/tags/{tag_id}",
+                  "GET /send/meetings",
+                  "GET /send/recommended-campaigns"
+                ]
               }
+            ]
+          },
+          {
+            "group": "Contacts",
+            "icon": "users",
+            "openapi": "openapi-v3.yaml",
+            "pages": [
+              {
+                "group": "People",
+                "pages": [
+                  "GET /contacts/people",
+                  "GET /contacts/people/{contact_id}",
+                  "POST /contacts/people/{contact_id}/merge",
+                  "POST /contacts/people/{contact_id}/stage",
+                  "GET /contacts/people/{contact_id}/stage-history",
+                  "GET /contacts/people/{contact_id}/notes",
+                  "POST /contacts/people/{contact_id}/notes"
+                ]
+              },
+              {
+                "group": "Companies",
+                "pages": [
+                  "GET /contacts/companies",
+                  "GET /contacts/companies/{company_id}",
+                  "POST /contacts/companies/{company_id}/stage",
+                  "GET /contacts/companies/{company_id}/stage-history",
+                  "GET /contacts/companies/{company_id}/notes",
+                  "POST /contacts/companies/{company_id}/notes"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Content",
+            "icon": "newspaper",
+            "openapi": "openapi-v3.yaml",
+            "pages": [
+              "GET /content/posts",
+              "GET /content/posts/{post_id}",
+              "GET /content/suggestions"
             ]
           },
           {
@@ -221,7 +274,9 @@
                   "POST /account/senders/imap",
                   "POST /account/senders/{sender_id}/reconnect",
                   "POST /account/senders/{sender_id}/warmup/enable",
-                  "POST /account/senders/{sender_id}/warmup/disable"
+                  "POST /account/senders/{sender_id}/warmup/disable",
+                  "GET /account/sender-invites",
+                  "POST /account/sender-invites"
                 ]
               },
               {
@@ -310,6 +365,17 @@
                   "POST /account/chats/{chat_id}/links",
                   "DELETE /account/chats/{chat_id}/links/{slug}",
                   "POST /account/chats/{chat_id}/messages"
+                ]
+              },
+              {
+                "group": "Knowledge base",
+                "pages": [
+                  "GET /account/knowledge",
+                  "GET /account/knowledge/document",
+                  "PUT /account/knowledge/document",
+                  "DELETE /account/knowledge/document",
+                  "GET /account/knowledge/entries",
+                  "POST /account/knowledge/changes"
                 ]
               }
             ]

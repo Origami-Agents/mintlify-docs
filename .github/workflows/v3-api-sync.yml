@@ -1,0 +1,98 @@
+name: v3 API docs sync
+
+# Keeps the v3 reference in step with the live API. The sync job copies
+# paper-crane's generated openapi-v3.yaml from main (what customers can call),
+# re-runs the Mintlify adjust script, and opens a PR. If every operation is in
+# the sidebar and titled, the PR merges itself; otherwise it stays open with
+# the list of what's missing. The check job runs the same check on every PR.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [openapi-v3-changed]
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: python3 scripts/check-v3-sync.py
+
+  sync:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: v3-api-sync
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: sync-v3-api-spec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Origami-Agents/paper-crane
+          ref: main
+          token: ${{ secrets.PAPER_CRANE_TOKEN }}
+          path: paper-crane
+          sparse-checkout: docs/openapi-v3.yaml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Copy and adjust the spec
+        run: |
+          cp paper-crane/docs/openapi-v3.yaml openapi-v3.yaml
+          rm -rf paper-crane
+          python3 scripts/adjust-openapi-v3.py > /dev/null
+      - name: Open or update the sync PR
+        run: |
+          if git diff --quiet -- openapi-v3.yaml; then
+            echo "Spec already matches paper-crane main."
+            for pr in $(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number'); do
+              gh pr close "$pr" --delete-branch --comment "main already matches the live spec."
+            done
+            exit 0
+          fi
+          if git fetch --quiet origin "$BRANCH" 2>/dev/null \
+            && git diff --quiet FETCH_HEAD -- openapi-v3.yaml \
+            && [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            echo "The open sync PR already carries this spec."
+            exit 0
+          fi
+          set +e
+          python3 scripts/check-v3-sync.py > check.txt 2>&1
+          status=$?
+          set -e
+          cat check.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add openapi-v3.yaml
+          git commit -m "Sync openapi-v3.yaml with paper-crane main"
+          git push --force origin "$BRANCH"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -z "$pr" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Sync the v3 API reference with the live API" \
+              --body "Copied from paper-crane main and adjusted by scripts/adjust-openapi-v3.py."
+            pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          fi
+          if [ "$status" -eq 0 ]; then
+            gh pr merge "$pr" --merge --delete-branch
+          else
+            { echo "The spec changed and the docs need a hand before this merges:"; echo; echo '```'; cat check.txt; echo '```'; } > comment.md
+            gh pr comment "$pr" --body-file comment.md
+            exit 1
+          fi
