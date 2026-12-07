@@ -204,18 +204,72 @@ TITLES = {
 
     # ── Send: templates ───────────────────────────────────────────────────
     "send.campaigns.templates.get": "Get the template",
-    "send.campaigns.templates.put": "Replace the template",
-    "send.campaigns.templates.clear": "Clear the template",
-    "send.campaigns.templates.sequences.append": "Add a variant",
-    "send.campaigns.templates.sequences.patch": "Update a variant",
-    "send.campaigns.templates.sequences.delete": "Delete a variant",
+    "send.templates.list": "List templates",
+    "send.templates.create": "Create a template",
+    "send.templates.get": "Get a template",
+    "send.templates.patch": "Edit a template",
+    "send.templates.campaign_templates.create": "Make a campaign template",
+    "send.templates.rename": "Rename a template",
+    "send.templates.rewrite": "Rewrite a template",
+    "send.templates.duplicate": "Duplicate a template",
+    "send.templates.go_live": "Put a draft live",
+    "send.templates.draft.discard": "Discard a draft",
+    "send.templates.apply": "Apply a template",
+    "send.templates.attach": "Attach to a campaign",
+    "send.templates.detach": "Detach from a campaign",
+    "send.templates.promote": "Promote to shared",
+    "send.templates.archive": "Archive a template",
+    "send.templates.rewrite_written": "Rewrite written messages",
+    "send.templates.versions.list": "List template versions",
+    "send.templates.versions.get": "Get a template version",
 
     # ── Send: previews & approvals ────────────────────────────────────────
     "send.campaigns.examples.list": "Read generated messages",
     "send.campaigns.examples.generate": "Generate messages",
     "send.campaigns.approvals.list": "List messages awaiting approval",
     "send.campaigns.approvals.approve": "Approve messages",
+    "send.campaigns.approvals.reject": "Reject messages",
     "send.replies.list": "List replies",
+    "send.replies.drafts.get": "Get a drafted reply",
+    "send.replies.drafts.regenerate": "Redraft a reply",
+    "send.replies.drafts.fill": "Answer a draft's questions",
+    "send.replies.drafts.send": "Send a reply",
+    "send.tags.list": "List tags",
+    "send.sequences.tags.list": "List a person's tags",
+    "send.sequences.tags.add": "Tag a person",
+    "send.sequences.tags.remove": "Untag a person",
+    "send.meetings.list": "List meetings",
+    "send.recommended_campaigns.list": "List recommended campaigns",
+
+    # ── Account: sender invites & knowledge ───────────────────────────────
+    "account.sender_invites.list": "List sender invites",
+    "account.sender_invites.create": "Invite a sender",
+    "account.knowledge.get": "Get the knowledge base",
+    "account.knowledge.document.get": "Get a knowledge document",
+    "account.knowledge.document.set": "Write a knowledge document",
+    "account.knowledge.document.delete": "Delete a knowledge document",
+    "account.knowledge.entries.list": "List knowledge entries",
+    "account.knowledge.changes.create": "Change the knowledge base",
+
+    # ── Content ───────────────────────────────────────────────────────────
+    "content.posts.list": "List posts",
+    "content.posts.get": "Get a post",
+    "content.suggestions.list": "List suggested posts",
+
+    # ── Contacts ──────────────────────────────────────────────────────────
+    "contacts.people.list": "List people",
+    "contacts.people.get": "Get a person",
+    "contacts.people.merge": "Merge people",
+    "contacts.people.stage.set": "Set a person's stage",
+    "contacts.people.stage_history.list": "A person's stage history",
+    "contacts.people.notes.list": "List a person's notes",
+    "contacts.people.notes.create": "Add a note to a person",
+    "contacts.companies.list": "List companies",
+    "contacts.companies.get": "Get a company",
+    "contacts.companies.stage.set": "Set a company's stage",
+    "contacts.companies.stage_history.list": "A company's stage history",
+    "contacts.companies.notes.list": "List a company's notes",
+    "contacts.companies.notes.create": "Add a note to a company",
     "send.sequences.messages.create": "Reply in a thread",
 }
 
@@ -315,7 +369,9 @@ SAFE_DESCRIPTIONS = {
     "send.campaigns.draft": "Fill schema and templates from a brief. Never launches.",
     "send.campaigns.people.schema.put": "Replace the person schema. An empty fields list means identity-only.",
     "send.campaigns.people.get": "Read one person's sequence, including identity, per-step state, and sent copy.",
-    "send.campaigns.templates.clear": "Clear the template to an empty sequences list.",
+    "send.campaigns.approvals.reject": "Reject people held for approval as not a fit, as the app's Not a fit does. Their messages never send. People the approvals list does not hold come back under not_held.",
+    "send.replies.drafts.get": "Read the reply Origami drafted on a conversation, exactly as it would send, plus what it still needs.",
+    "send.replies.drafts.send": "Send a lead the reply Origami drafted, or your own words, on email or LinkedIn. Without confirm it sends nothing and returns a preview of the exact message and recipient.",
 }
 
 
@@ -408,16 +464,18 @@ def expand_info_description(text: str) -> str:
     """Replace the one-paragraph info.description with Mintlify-oriented copy."""
     if "The Origami **v3 API** is the current public surface" in text:
         return text
-    old = """  description: "The Origami v3 public API: three sections (Account, Leads, Send)
-    plus the shared Jobs resource. One operation catalog drives HTTP, the hosted
-    MCP server, and the origami CLI. Wire fields are snake_case; unknown request
-    fields are rejected with 400 VALIDATION_ERROR. v1 and v2 remain available
-    but deprecated for new integrations."
+    old = """  description: "The Origami v3 public API: five sections (Account, Leads, Send,
+    Contacts, and read-only Content) plus the shared Jobs resource. One
+    operation catalog drives HTTP, the hosted MCP server, and the origami CLI.
+    Wire fields are snake_case; unknown request fields are rejected with 400
+    VALIDATION_ERROR. v1 and v2 remain available but deprecated for new
+    integrations."
 """
     new = """  description: |
     The Origami **v3 API** is the current public surface: named, typed
-    operations in three sections (**Account**, **Leads**, **Send**) plus
-    one shared **Job** resource for all async work. The same catalog
+    operations in five sections (**Account**, **Leads**, **Send**,
+    **Contacts**, and read-only **Content**) plus one shared **Job**
+    resource for all async work. The same catalog
     drives HTTP (`https://origami.chat/api/v3`), the hosted MCP server
     (`https://origami.chat/mcp`), and the `origami` CLI.
 
