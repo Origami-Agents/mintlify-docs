@@ -155,12 +155,25 @@
               {
                 "group": "Templates",
                 "pages": [
-                  "GET /send/campaigns/{campaign_id}/templates",
-                  "PUT /send/campaigns/{campaign_id}/templates",
-                  "DELETE /send/campaigns/{campaign_id}/templates",
-                  "POST /send/campaigns/{campaign_id}/templates/sequences",
-                  "PATCH /send/campaigns/{campaign_id}/templates/sequences/{variant_key}",
-                  "DELETE /send/campaigns/{campaign_id}/templates/sequences/{variant_key}"
+                  "GET /send/templates",
+                  "POST /send/templates",
+                  "GET /send/templates/{template}",
+                  "PATCH /send/templates/{template}",
+                  "POST /send/templates/{template}/campaign-templates",
+                  "POST /send/templates/{template}/rename",
+                  "POST /send/templates/{template}/rewrite",
+                  "POST /send/templates/{template}/duplicate",
+                  "POST /send/templates/{template}/go-live",
+                  "DELETE /send/templates/{template}/draft",
+                  "POST /send/templates/{template}/apply",
+                  "POST /send/templates/{template}/attach",
+                  "POST /send/templates/{template}/detach",
+                  "POST /send/templates/{template}/promote",
+                  "POST /send/templates/{template}/archive",
+                  "POST /send/templates/{template}/rewrite-written",
+                  "GET /send/templates/{template}/versions",
+                  "GET /send/templates/{template}/versions/{version}",
+                  "GET /send/campaigns/{campaign_id}/templates"
                 ]
               },
               {
@@ -170,7 +183,10 @@
                   "POST /send/campaigns/{campaign_id}/examples",
                   "GET /send/campaigns/{campaign_id}/approvals",
                   "POST /send/campaigns/{campaign_id}/approvals/approve",
+                  "POST /send/campaigns/{campaign_id}/approvals/reject",
                   "GET /send/replies",
+                  "GET /send/replies/drafts/{ref}",
+                  "POST /send/replies/drafts/{ref}/send",
                   "POST /send/sequences/{sequence_id}/messages"
                 ]
               }

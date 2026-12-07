@@ -90,51 +90,46 @@ tell you exactly what's still missing.
   </Step>
 
   <Step title="Write the template">
-    A template is one or more **variants** (A/B arms), each a list of steps.
+    Templates are their own objects, and a campaign sends the ones attached to
+    it. A **shared template** is the skeleton: steps, channels, delays, and copy,
+    with **campaign spans** marking the parts that may change. A **campaign
+    template** is a shared template with some of those spans filled in.
+
+    Start from a shared template you already have, or write a new one. Both run
+    a writer as a [job](/v3/jobs) and attach the result to `campaign_id`:
 
     ```bash
-    curl -X PUT "https://origami.chat/api/v3/send/campaigns/$CAMPAIGN_ID/templates" \
+    # Build on an existing shared template
+    curl "https://origami.chat/api/v3/send/templates" \
+      -H "Authorization: Bearer $ORIGAMI_API_KEY"
+
+    curl -X POST "https://origami.chat/api/v3/send/templates/$TEMPLATE/campaign-templates" \
       -H "Authorization: Bearer $ORIGAMI_API_KEY" \
       -H "Content-Type: application/json" \
-      -d '{
-        "sequences": [{
-          "variant_name": "Direct ask",
-          "instructions": "Concise and specific. Reference their CRM. No pleasantries.",
-          "steps": [
-            {
-              "channel": "email",
-              "subject": "RevOps reporting at {{company}}",
-              "body": "Hi {{first_name}} — noticed you run RevOps at {{company}}. Most teams on your CRM end up rebuilding the same pipeline report every quarter.\n\nWorth 15 minutes?",
-              "delay_days": 0,
-              "personalized": ["Most teams on your CRM end up rebuilding the same pipeline report every quarter."]
-            },
-            {
-              "channel": "email",
-              "body": "Following up on the above — happy to send the teardown instead if that is easier.",
-              "delay_days": 3
-            }
-          ]
-        }]
-      }'
+      -d '{"name": "RevOps leads", "description": "For RevOps leads at mid-size SaaS", "campaign_id": "'"$CAMPAIGN_ID"'"}'
+
+    # Or write a new shared template
+    curl -X POST "https://origami.chat/api/v3/send/templates" \
+      -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"name": "Main outreach", "description": "Pipeline reporting pain", "written_for": "RevOps leads", "campaign_id": "'"$CAMPAIGN_ID"'"}'
     ```
 
-    `personalized` (and `subject_personalized`) mark phrases that should be
-    rewritten per recipient. A bare string is the phrase copied verbatim from
-    the body; `{ text, name, instruction }` also names the variable and steers
-    generation. If a phrase doesn't match the body exactly you get
-    `409 TEMPLATE_SPANS_INVALID`.
+    To use a campaign template you already have, call
+    [`POST /send/templates/{template}/attach`](/v3/reference/send-templates-attach).
+    Attach two or more on the same channel for an A/B test, or one email and one
+    LinkedIn template to send on both. [`GET …/templates`](/v3/reference/send-campaigns-templates-get)
+    lists a campaign's templates.
+
+    Edit with [`PATCH /send/templates/{template}`](/v3/reference/send-templates-patch).
+    A shared template takes `steps`; a campaign template takes `fills` for its
+    spans. On a launched campaign an edit lands on a draft that nobody gets
+    until you [put it live](/v3/reference/send-templates-go-live).
 
     Step `channel` is `email`, `linkedin_message`, `linkedin_connect`,
-    `linkedin_comment`, `linkedin_react`, or `manual`. `manual` is persistable,
-    not sendable — include it on a GET → PUT so UI-added steps aren't dropped.
-    Comment and react steps act on the person's posts; pass `posts` when you
-    enroll people inline, or the step waits (`on_missing_post: hold`) until a
-    post exists.
-
-    Up to 10 variants, 15 steps each. Add arms one at a time with
-    [`POST …/templates/sequences`](/v3/reference/send-campaigns-templates-sequences-append)
-    rather than replacing the whole template; each keeps a `variant_key` that is
-    never reused, so stats stay comparable over time.
+    `linkedin_comment`, `linkedin_react`, or `manual`. `personalized` (and
+    `subject_personalized`) mark phrases that are written per recipient; each
+    must appear in the copy word for word.
 
     <Tip>
       Don't want to write it yourself? [`POST /send/campaigns/draft`](/v3/reference/send-campaigns-draft)
@@ -237,6 +232,26 @@ curl -X POST "https://origami.chat/api/v3/send/campaigns/$CAMPAIGN_ID/approvals/
   -H "Content-Type: application/json" -d '{}'
 ```
 
+To hold someone back instead, [reject](/v3/reference/send-campaigns-approvals-reject)
+them. It works like **Not a fit** in the app: their messages never send. Only
+people the approvals list holds are rejected; any other id comes back under
+`not_held`, left as it is.
+
+```bash
+curl -X POST "https://origami.chat/api/v3/send/campaigns/$CAMPAIGN_ID/approvals/reject" \
+  -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"sequence_ids": ["6f1c2a9e-4b7d-4e2a-9c1f-2d8e5a7b3c10"], "reason": "Competitor"}'
+```
+
+```json
+{
+  "object": "approval_rejection",
+  "rejected": 1,
+  "not_held": []
+}
+```
+
 ### Replying in a thread
 
 To answer someone in their existing thread, call
@@ -288,6 +303,69 @@ The call is synchronous: a `200` means the provider accepted the message.
 Other refusals are `409 DO_NOT_CONTACT`, `409 HAND_REPLY_FOUND`,
 `409 ACCOUNT_RECONNECT_REQUIRED`, `409 SENDER_UNAVAILABLE`,
 `409 SUBSCRIPTION_REQUIRED`, and `502 SEND_FAILED`.
+
+### Sending Origami's drafted reply
+
+When a lead answers, Origami drafts a reply. Read it with
+[`GET /send/replies/drafts/{ref}`](/v3/reference/send-replies-drafts-get),
+where `ref` is the draft's `id` or the lead's `sequence_id`. Its `body` is
+exactly what would be sent.
+
+[Sending it](/v3/reference/send-replies-drafts-send) reaches the lead and can't
+be undone, so it takes two calls. The first sends nothing and returns a
+preview. Pass `body` to send your own words in place of the draft.
+
+```bash
+curl -X POST "https://origami.chat/api/v3/send/replies/drafts/$SEQUENCE_ID/send" \
+  -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+  -H "Content-Type: application/json" -d '{}'
+```
+
+```json
+{
+  "object": "confirmation_preview",
+  "confirmation_required": true,
+  "action": "send_reply",
+  "draft_id": "9d2b4f6a-8c1e-4a3b-9f5d-7e2c1a0b3d4f",
+  "sequence_id": "6f1c2a9e-4b7d-4e2a-9c1f-2d8e5a7b3c10",
+  "channel": "email",
+  "body": "Thanks Dana, Tuesday at 2pm works for us.",
+  "files": [],
+  "own_words": false,
+  "confirmation_token": "3f9a1c7e5b2d4a6f8e0c1b3d5f7a9c2e"
+}
+```
+
+Show the person `body` and the names of any `files`, which go out with it.
+Then send it with `confirm=true`, the token, and the same `body` if you passed
+one:
+
+```bash
+curl -X POST "https://origami.chat/api/v3/send/replies/drafts/$SEQUENCE_ID/send?confirm=true" \
+  -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"confirmation_token": "3f9a1c7e5b2d4a6f8e0c1b3d5f7a9c2e"}'
+```
+
+```json
+{
+  "object": "reply_draft_send",
+  "draft_id": "9d2b4f6a-8c1e-4a3b-9f5d-7e2c1a0b3d4f",
+  "sequence_id": "6f1c2a9e-4b7d-4e2a-9c1f-2d8e5a7b3c10",
+  "channel": "email",
+  "own_words": false,
+  "reply_id": "b2e4f6a8-1c3d-4e5f-8a9b-0c1d2e3f4a5b"
+}
+```
+
+- **Changed since the preview.** If the draft was redrafted in between, you get
+  `409 CONFIRMATION_STALE` with the new preview in `details.preview`.
+- **Not ready.** A draft that still has questions in `missing` is refused with
+  `409 DRAFT_REFUSED`. Answer them with
+  [`POST …/fill`](/v3/reference/send-replies-drafts-fill) first.
+- **Stopped.** Nothing is sent when the lead wrote again, a reply already went
+  out (`409 HAND_REPLY_FOUND`), or the person is on do-not-contact
+  (`409 DO_NOT_CONTACT`).
 
 ### Stopping things
 

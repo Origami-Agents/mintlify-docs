@@ -104,17 +104,17 @@ self-identifying:
   </Accordion>
 
   <Accordion title="Template — the messages, before personalization" icon="file-pen">
-    A template is a set of **variants** (A/B arms). Each variant has an
-    `instructions` steer and a list of **steps**: a channel (`email`,
-    `linkedin_message`, `linkedin_connect`, `linkedin_comment`,
-    `linkedin_react`, or `manual`), a body, a `delay_days`, and which parts
-    should be personalized per recipient. Every variant keeps a `variant_key`
-    that is never reused.
+    A **shared template** is the skeleton: steps, channels, delays, and copy,
+    with **campaign spans** marking the parts that may change. A **campaign
+    template** fills some of those spans and is attached to at most one
+    campaign. Campaigns only send campaign templates. Two or more on the same
+    channel are an A/B test, and a person's `variant_key` is their campaign
+    template's `id`.
 
-    **Comes from** [`PUT /send/campaigns/{campaign_id}/templates`](/v3/reference/send-campaigns-templates-put)
-    to replace the whole thing, or
-    [`POST /send/campaigns/{campaign_id}/templates/sequences`](/v3/reference/send-campaigns-templates-sequences-append)
-    to add one variant at a time.
+    **Comes from** [`POST /send/templates`](/v3/reference/send-templates-create)
+    for a new shared template, or
+    [`POST /send/templates/{template}/campaign-templates`](/v3/reference/send-templates-campaign-templates-create)
+    to build a campaign template on one.
   </Accordion>
 
   <Accordion title="Generated message — the copy one person will actually get" icon="mail-open">
