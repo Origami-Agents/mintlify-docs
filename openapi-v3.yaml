@@ -3671,9 +3671,9 @@ paths:
         metadata:
           title: "Exclude people"
           sidebarTitle: "Exclude people"
-          description: "Add people entries (single or bulk \u22641,000; idempotent upsert)"
+          description: "Add people entries \u2014 one, or up to 1,000 in `entries` in one call (idempotent upsert). For many entries send them together in `entries`, not one call each"
       operationId: account.exclusion_lists.people.add
-      summary: Add people entries (single or bulk ≤1,000; idempotent upsert)
+      summary: "Add people entries \u2014 one, or up to 1,000 in `entries` in one call (idempotent upsert). For many entries send them together in `entries`, not one call each"
       tags:
         - account
       requestBody:
@@ -3916,9 +3916,9 @@ paths:
         metadata:
           title: "Exclude companies"
           sidebarTitle: "Exclude companies"
-          description: "Add company entries (single or bulk \u22641,000; idempotent upsert)"
+          description: "Add company entries \u2014 one, or up to 1,000 in `entries` in one call (idempotent upsert). For many entries send them together in `entries`, not one call each"
       operationId: account.exclusion_lists.companies.add
-      summary: Add company entries (single or bulk ≤1,000; idempotent upsert)
+      summary: "Add company entries \u2014 one, or up to 1,000 in `entries` in one call (idempotent upsert). For many entries send them together in `entries`, not one call each"
       tags:
         - account
       requestBody:
@@ -8428,9 +8428,11 @@ paths:
         metadata:
           title: "Delete a person"
           sidebarTitle: "Delete a person"
-          description: "Delete a person (re-opens dedup; force required after sends)"
+          description: "Delete a person (re-opens dedup; force required after sends). To take many people out of a campaign, POST /send/campaigns/:id/people/remove cancels up to 1,000 in one call"
       operationId: send.campaigns.people.delete
-      summary: Delete a person (re-opens dedup; force required after sends)
+      summary: Delete a person (re-opens dedup; force required after sends). To take
+        many people out of a campaign, POST /send/campaigns/:id/people/remove
+        cancels up to 1,000 in one call
       tags:
         - send
       parameters:
@@ -8676,9 +8678,11 @@ paths:
         metadata:
           title: "Cancel a sequence"
           sidebarTitle: "Cancel a sequence"
-          description: "Cancel a sequence; the person stays in the campaign's dedup set"
+          description: "Cancel a sequence; the person stays in the campaign's dedup set. To remove many people, POST /send/campaigns/:id/people/remove takes up to 1,000 sequence_ids in one call"
       operationId: send.campaigns.people.remove
-      summary: Cancel a sequence; the person stays in the campaign's dedup set
+      summary: Cancel a sequence; the person stays in the campaign's dedup set. To
+        remove many people, POST /send/campaigns/:id/people/remove takes up to
+        1,000 sequence_ids in one call
       tags:
         - send
       parameters:
@@ -8820,9 +8824,9 @@ paths:
         metadata:
           title: "Cancel sequences in bulk"
           sidebarTitle: "Cancel sequences in bulk"
-          description: "Bulk remove sequences (\u22641,000; per-id outcomes)"
+          description: "Bulk remove \u2014 cancel up to 1,000 of the campaign's sequences in one call, by sequence_ids (per-id outcomes)"
       operationId: send.campaigns.people.remove_bulk
-      summary: Bulk remove sequences (≤1,000; per-id outcomes)
+      summary: "Bulk remove \u2014 cancel up to 1,000 of the campaign's sequences in one call, by sequence_ids (per-id outcomes)"
       tags:
         - send
       parameters:
@@ -11274,11 +11278,9 @@ paths:
         metadata:
           title: "Reply in a thread"
           sidebarTitle: "Reply in a thread"
-          description: "Send one message into a sequence's existing email or LinkedIn thread, paced like a campaign send (refused with next_send_at when the account cannot send yet)"
+          description: "Send one message into a sequence's existing email or LinkedIn thread, paced like a campaign send. When the account cannot send yet it is refused 409 SENDER_NOT_READY with next_send_at. When next_send_at is set, retry_after (seconds) comes with it \u2014 wait that long before retrying, since an earlier retry is refused the same way. When next_send_at is null, no opening was found in the next 8 days \u2014 do not retry until the account's or campaign's send settings change, or a holiday closure covering those days ends"
       operationId: send.sequences.messages.create
-      summary: Send one message into a sequence's existing email or LinkedIn thread,
-        paced like a campaign send (refused with next_send_at when the account
-        cannot send yet)
+      summary: "Send one message into a sequence's existing email or LinkedIn thread, paced like a campaign send. When the account cannot send yet it is refused 409 SENDER_NOT_READY with next_send_at. When next_send_at is set, retry_after (seconds) comes with it \u2014 wait that long before retrying, since an earlier retry is refused the same way. When next_send_at is null, no opening was found in the next 8 days \u2014 do not retry until the account's or campaign's send settings change, or a holiday closure covering those days ends"
       tags:
         - send
       parameters:
