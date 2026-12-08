@@ -21,7 +21,8 @@ projects on v2. Member keys can still read v2 projects.
 2. Click **Create API key**
 3. Give it a descriptive name (e.g. "n8n integration", "CRM sync")
 4. Choose its access. **Full API** (on by default) covers v1, v2 and v3.
-   **Autopilot** and **Budget** unlock the Autopilot API.
+   **Autopilot** and **Budget** unlock the Autopilot API, over HTTP and as
+   `autopilot_*` tools on the hosted MCP server.
 5. Copy the key immediately — it's shown only once
 
 API keys follow the format:
@@ -47,7 +48,8 @@ Every request must include this header. Requests without a valid key return
 `402` with `code: "SUBSCRIPTION_REQUIRED"` — upgrade to a plan with API access.
 A key with Autopilot or Budget access but not **Full API** returns `403` with
 `code: "FORBIDDEN"` on v1, v2 and v3; turn on **Full API** for that key to
-call them. A key bound to one client workspace returns `403` with
+call them. On the hosted MCP server, `https://origami.chat/mcp`, that key is
+listed only the Autopilot tools its access covers. A key bound to one client workspace returns `403` with
 `code: "FORBIDDEN"` on v1 and v2. Use v3 for that key.
 
 ## Client workspaces and the Origami-Client-Workspace header
