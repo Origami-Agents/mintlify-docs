@@ -87,6 +87,30 @@ tell you exactly what's still missing.
 
     You can also pass `people` inline instead of a `list_id`, and `row_ids` to
     take only specific rows. Either way it's synchronous, up to 1,000 per call.
+
+    The response lists each person in `people`, with the `sequence_id` you use
+    for every later call about them, so you don't need to page the campaign to
+    find it:
+
+    ```json
+    {
+      "added": 1,
+      "updated": 0,
+      "skipped": 0,
+      "people": [
+        {
+          "row_id": "0192a7c4-5e1b-7d2a-9f3c-4b6d8e0a1c2f",
+          "sequence_id": "6f1c2a9e-4b7d-4e2a-9c1f-2d8e5a7b3c10",
+          "outcome": "added",
+          "email": "dana@example.com",
+          "linkedin_url": null
+        }
+      ]
+    }
+    ```
+
+    Inline people carry `index` (their place in your `people` array) instead of
+    `row_id`. `outcome` is `added`, `updated`, or `skipped`.
   </Step>
 
   <Step title="Write the template">
@@ -219,6 +243,17 @@ curl "https://origami.chat/api/v3/send/campaigns/$CAMPAIGN_ID/stats" \
 their current status, including `bounced` and `unsubscribed`, and takes a
 `search` filter.
 
+A call about one person that can't find them returns `404 SEQUENCE_NOT_FOUND`
+with `details.reason`:
+
+| `reason` | Meaning |
+| --- | --- |
+| `other_campaign` | The person is in a different campaign. `details.campaign_id` names it. |
+| `removed` | The person was removed from this campaign. |
+| `step_not_written` | Editing a step whose copy isn't written yet. |
+| `step_out_of_range` | The step doesn't exist. `details.valid_step_indexes` lists the ones that do. |
+| `not_found` | No such `sequence_id`. |
+
 If you turned on `require_message_approval`, messages queue up until you release
 them:
 
@@ -285,8 +320,11 @@ The call is synchronous: a `200` means the provider accepted the message.
 - **Not ready yet.** When the account can't send, nothing is sent or stored.
   You get `409 SENDER_NOT_READY` with `details.next_send_at`, `details.reason`
   (`send_window`, `cooldown`, or `daily_cap`), and a `Retry-After` header.
-  Retry the same request at `next_send_at`. A `null` `next_send_at` means no
-  opening was found in the next 8 days, so check the account's settings.
+  `details.retry_after` gives the wait in seconds. Retry the same request at
+  `next_send_at`; an earlier retry is refused the same way. A `null`
+  `next_send_at` means no opening was found in the next 8 days, so don't
+  retry until the account's or campaign's send settings change, or a holiday
+  closure covering those days ends.
 - **Automation.** The person's sequence keeps running. Pass
   `"stop_sequence": true` to pause them the way a manual reply does.
 - **Replies only.** It returns `409 NO_THREAD` when nothing was sent on that
@@ -294,9 +332,9 @@ The call is synchronous: a `200` means the provider accepted the message.
 
 ```json
 {
-  "error": "This account can send its next message at 2026-11-06T15:00:00.000Z.",
+  "error": "Do not retry before 2026-11-06T15:00:00.000Z (retry_after: 1800 seconds). This account can send its next message at 2026-11-06T15:00:00.000Z.",
   "code": "SENDER_NOT_READY",
-  "details": { "next_send_at": "2026-11-06T15:00:00.000Z", "reason": "cooldown" }
+  "details": { "next_send_at": "2026-11-06T15:00:00.000Z", "reason": "cooldown", "retry_after": 1800 }
 }
 ```
 
@@ -310,6 +348,16 @@ When a lead answers, Origami drafts a reply. Read it with
 [`GET /send/replies/drafts/{ref}`](/v3/reference/send-replies-drafts-get),
 where `ref` is the draft's `id` or the lead's `sequence_id`. Its `body` is
 exactly what would be sent.
+
+To find which replies have a draft, list them with
+[`GET /send/replies`](/v3/reference/send-replies-list). Each lead reply carries
+`draft_id` and `draft_status`: `none`, `drafted`, `needs_input`, `sending`,
+`sent`, `skipped`, `closed`, `failed`, or `replaced`.
+
+A reply's own `id` is not a draft `ref`. Passing one returns
+`404 DRAFT_NOT_FOUND` with `details.reason: "reply_id"`, and `details` names
+the `sequence_id` and `draft_id` to use instead. Other reasons are `no_draft`
+(the lead has no draft) and `not_found`.
 
 [Sending it](/v3/reference/send-replies-drafts-send) reaches the lead and can't
 be undone, so it takes two calls. The first sends nothing and returns a

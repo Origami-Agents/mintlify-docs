@@ -34,6 +34,11 @@ List endpoints return one envelope:
 Pass `next_cursor` back as `cursor` to get the next page. `null` means you're
 on the last one. `limit` defaults sensibly and caps at 100.
 
+Treat a cursor as opaque. Pass the `next_cursor` from the previous page of the
+same list, with the same filters, unchanged. Leave `cursor` out to start from
+the first page. A cursor you built or edited is refused with
+`400 VALIDATION_ERROR`.
+
 ```bash
 curl "https://origami.chat/api/v3/leads/lists?limit=50&cursor=$NEXT" \
   -H "Authorization: Bearer $ORIGAMI_API_KEY"
@@ -175,9 +180,16 @@ to whoever owns the account rather than treating it as a hard failure.
 | `401` | Missing, revoked, or malformed API key. |
 | `402 SUBSCRIPTION_REQUIRED` | Your plan doesn't include API access. |
 | `403` | A `member` key hit an admin-only operation, a key with Autopilot or Budget access but not Full API called a v3 endpoint, or a key bound to one client workspace called an operation outside that workspace. |
-| `404` | Wrong id, or the resource is in a different client workspace. |
+| `402 INSUFFICIENT_CREDITS` | Not enough credits to start the work. `details.retryable` is `false`: add credits first, or raise the client workspace's monthly budget when that is the limit. |
+| `404` | Wrong id, or the resource is in a different client workspace. A path that doesn't exist returns `404 NOT_FOUND` with `details.suggestions`: the routes you probably meant. |
 | `409` | A state conflict — the `code` names it, e.g. `SEARCH_BUSY`, `NO_TEMPLATE`, `JOB_NOT_CANCELLABLE`, `CLIENT_WORKSPACE_PAUSED`, `BUDGET_USED`. |
 | `429` | Rate limited or out of agent-run slots. Honor `Retry-After`. |
+
+Some `404`s say why the thing wasn't found in `details.reason`, so you can fix
+the call instead of guessing. Branch on `reason` the same way you branch on
+`code`. The Send guide lists the reasons for
+[people and steps](/v3/send#while-its-running) and
+[reply drafts](/v3/send#sending-origamis-drafted-reply).
 
 ## Acting inside a client workspace
 
