@@ -130,7 +130,8 @@
                   "PATCH /send/campaigns/{campaign_id}/settings",
                   "GET /send/campaigns/{campaign_id}/senders",
                   "POST /send/campaigns/{campaign_id}/senders",
-                  "DELETE /send/campaigns/{campaign_id}/senders/{sender_id}"
+                  "DELETE /send/campaigns/{campaign_id}/senders/{sender_id}",
+                  "PUT /send/campaigns/{campaign_id}/senders"
                 ]
               },
               {
@@ -149,6 +150,7 @@
                   "POST /send/campaigns/{campaign_id}/people/{sequence_id}/remove",
                   "POST /send/campaigns/{campaign_id}/people/remove",
                   "POST /send/campaigns/{campaign_id}/people/{sequence_id}/sender",
+                  "POST /send/campaigns/{campaign_id}/people/sender",
                   "DELETE /send/campaigns/{campaign_id}/people/{sequence_id}/sender"
                 ]
               },
