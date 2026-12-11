@@ -1,0 +1,182 @@
+---
+title: "Origami MCP"
+description: "Run your outbound from Claude, ChatGPT and other AI apps."
+icon: "plug"
+---
+
+Connect Origami to your AI app, then ask in plain words. Your AI checks results,
+answers replies and asks Ori to build campaigns for you.
+
+- "How did my campaigns do this week?"
+- "Who replied and wants a call?"
+- "Pause the fintech campaign."
+- "Have Ori build a campaign for owners of independent dental practices."
+
+## Connect
+
+The address is the same for every app:
+
+```text
+https://origami.chat/mcp
+```
+
+Claude and ChatGPT connect by signing in to Origami. Every other app connects
+with an API key.
+
+<Tabs>
+  <Tab title="Claude">
+    <Steps>
+      <Step title="Add a custom connector">
+        In Claude, open **Settings** → **Connectors** and click **Add custom connector**.
+      </Step>
+      <Step title="Paste the address">
+        Name it `Origami`, paste `https://origami.chat/mcp` and click **Add**.
+      </Step>
+      <Step title="Sign in">
+        Click **Connect**, sign in to Origami, choose your organization and click **Allow**.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="ChatGPT">
+    <Steps>
+      <Step title="Open the Origami plugin">
+        Open [Origami in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6af62a911b488191a4f57d45de5bb6e3),
+        or search for it under **Plugins**.
+      </Step>
+      <Step title="Install it">
+        Click **Install plugin**, sign in to Origami and choose your organization.
+      </Step>
+      <Step title="Ask">
+        Ask in any chat: "How did my outreach do last night?"
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Claude Code">
+    Create an API key in **Settings** → **Developers**, then run:
+
+    ```bash
+    claude mcp add --transport http origami https://origami.chat/mcp \
+      --header "Authorization: Bearer $ORIGAMI_API_KEY"
+    ```
+  </Tab>
+  <Tab title="Cursor">
+    Create an API key in **Settings** → **Developers**, then add this to `~/.cursor/mcp.json`:
+
+    ```json
+    {
+      "mcpServers": {
+        "origami": {
+          "url": "https://origami.chat/mcp",
+          "headers": { "Authorization": "Bearer og_live_..." }
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Codex">
+    Create an API key in **Settings** → **Developers**, set `ORIGAMI_API_KEY` to
+    it, then add this to `~/.codex/config.toml`:
+
+    ```toml
+    [mcp_servers.origami]
+    url = "https://origami.chat/mcp"
+    bearer_token_env_var = "ORIGAMI_API_KEY"
+    ```
+  </Tab>
+  <Tab title="Grok">
+    <Steps>
+      <Step title="Create an API key">
+        In Origami, open **Settings** → **Developers** and create a key.
+      </Step>
+      <Step title="Add a custom connector">
+        In the Grok Bot desktop app, open **Connect apps** → **Add a custom connector**.
+        Name it `Origami` and choose **Remote HTTPS**.
+      </Step>
+      <Step title="Paste the address and key">
+        Set the server URL to `https://origami.chat/mcp`, add the header
+        `Authorization: Bearer og_live_...` with your key, and click **Add plugin**.
+      </Step>
+    </Steps>
+    Signing in from grok.com isn't available yet. Use Grok Bot with a key for now.
+  </Tab>
+  <Tab title="Other apps">
+    Any app that takes an MCP server address works. Create an API key in
+    **Settings** → **Developers** and point the app at:
+
+    | Setting | Value |
+    | --- | --- |
+    | Address | `https://origami.chat/mcp` |
+    | Transport | Streamable HTTP |
+    | Header | `Authorization: Bearer og_live_...` |
+  </Tab>
+</Tabs>
+
+## What you can ask
+
+| Task | Claude and ChatGPT | Apps with an API key |
+| --- | :---: | :---: |
+| See results, replies and people | ✓ | ✓ |
+| Answer a reply | ✓ | ✓ |
+| Approve messages waiting for you | ✓ | ✓ |
+| Pause or resume a campaign, remove someone | ✓ | ✓ |
+| Ask Ori to build or change a campaign | ✓ | ✓ |
+| Edit copy, senders and audience | In the app | ✓ |
+
+With an API key, every [v3 API](/v3/overview) operation is a tool.
+
+## What asks for your OK
+
+In Claude and ChatGPT, these ask you in the chat before they happen:
+
+- Sending a reply
+- Resuming a campaign
+- Removing someone from a campaign
+- Starting a big task for Ori
+
+<Warning>
+  With an API key there is no approval step. Give keys only to apps and code you trust.
+</Warning>
+
+## Good to know
+
+<CardGroup cols={3}>
+  <Card title="Cost" icon="dollar-sign">
+    No extra cost. What your AI does costs the same as doing it in the app.
+    Your AI app may need its own subscription.
+  </Card>
+  <Card title="Who can connect" icon="users">
+    Anyone in an Origami account on a plan or the free trial. Each person
+    connects their own. API keys are made by an admin.
+  </Card>
+  <Card title="Disconnect" icon="plug-circle-xmark">
+    Remove Origami from your AI app's connectors. An admin can also revoke any
+    connection in **Settings** → **Developers**.
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title='Claude shows "Origami Campaign Drafts"'>
+    That's an older listing in Claude's connector directory, and it only makes
+    campaign drafts. Add Origami as a custom connector instead (see the
+    **Claude** tab above) to get everything.
+  </Accordion>
+  <Accordion title="It says I need an admin">
+    Anyone in your Origami account can connect. On Claude Team or Enterprise, or
+    a ChatGPT Business or Enterprise workspace, an owner of that workspace may
+    need to allow custom connectors or the plugin first.
+  </Accordion>
+  <Accordion title="It asks for a plan when I sign in">
+    Connecting needs a paid plan or the free trial. Start the trial, then connect again.
+  </Accordion>
+  <Accordion title="My AI says it can't do something">
+    Editing copy, senders and audience happens in the Origami app when you
+    connect by signing in. If something new is missing, disconnect and connect
+    again so your AI app picks up the latest tools.
+  </Accordion>
+  <Accordion title="It connected to the wrong organization">
+    Disconnect Origami in your AI app, connect again, and pick the right
+    organization when you sign in.
+  </Accordion>
+</AccordionGroup>
