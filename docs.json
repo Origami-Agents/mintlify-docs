@@ -21,6 +21,7 @@
             "group": "Getting started",
             "pages": [
               "index",
+              "mcp",
               "authentication",
               "reading-data"
             ]
