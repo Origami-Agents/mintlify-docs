@@ -232,6 +232,7 @@ TITLES = {
     "send.campaigns.approvals.approve": "Approve messages",
     "send.campaigns.approvals.reject": "Reject messages",
     "send.replies.list": "List replies",
+    "send.status.get": "Get campaign status",
     "send.replies.drafts.get": "Get a drafted reply",
     "send.replies.drafts.regenerate": "Redraft a reply",
     "send.replies.drafts.fill": "Answer a draft's questions",

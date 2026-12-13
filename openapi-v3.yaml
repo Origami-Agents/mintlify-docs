@@ -3730,6 +3730,8 @@ paths:
                     additionalProperties: false
                   minItems: 1
                   maxItems: 1000
+                  description: "The main form: up to 1,000 entries in one call. Put every entry
+                    you have here instead of one call each"
       responses:
         "200":
           description: Success
@@ -3953,6 +3955,8 @@ paths:
                     additionalProperties: false
                   minItems: 1
                   maxItems: 1000
+                  description: "The main form: up to 1,000 entries in one call. Put every entry
+                    you have here instead of one call each"
       responses:
         "200":
           description: Success
@@ -6818,9 +6822,9 @@ paths:
         metadata:
           title: "Fetch more results"
           sidebarTitle: "Fetch more results"
-          description: "Fetch more from this search (same criteria, list, and columns)"
+          description: "Fetch more rows from this search with the same criteria, list, and columns. No agent run \u2014 the cheap way to get more of the same"
       operationId: leads.searches.fetch_more
-      summary: Fetch more from this search (same criteria, list, and columns)
+      summary: "Fetch more rows from this search with the same criteria, list, and columns. No agent run \u2014 the cheap way to get more of the same"
       tags:
         - leads
       parameters:
@@ -7593,11 +7597,12 @@ paths:
                     set is accepted as a no-op, a different set is 400
                     VALIDATION_ERROR (change channels through the templates:
                     edit the steps of the shared template behind it with PATCH
-                    /send/templates/:template, which on a launched campaign
-                    saves a draft that reaches the campaign after POST
-                    /send/templates/:template/go-live and /apply; or attach one
-                    on other channels with POST
-                    /send/templates/:template/attach)"
+                    /send/templates/:template, which saves live and on a
+                    launched campaign needs confirm=true and the preview's
+                    confirmation_token, then POST
+                    /send/templates/:template/apply brings the campaign's
+                    template up to date; or attach one on other channels with
+                    POST /send/templates/:template/attach)"
                 send_window:
                   type: object
                   properties:
@@ -7841,9 +7846,9 @@ paths:
         metadata:
           title: "Set the campaign senders"
           sidebarTitle: "Set the campaign senders"
-          description: "Set the campaign sender pool to exactly these senders \u2014 adds the missing ones and removes the rest in one change. To use only some senders, set the pool in one call instead of removing senders one by one. Previews affected_people without confirm when a removal would unassign people"
+          description: "Set the campaign sender pool to exactly these senders \u2014 adds the missing ones and removes the rest in one change (an Origami Emails sender this pool does not list, because it has no allowance and sends nothing, is left in place). To use only some senders, set the pool in one call instead of removing senders one by one. Previews affected_people without confirm when a removal would unassign people"
       operationId: send.campaigns.senders.set
-      summary: "Set the campaign sender pool to exactly these senders \u2014 adds the missing ones and removes the rest in one change. To use only some senders, set the pool in one call instead of removing senders one by one. Previews affected_people without confirm when a removal would unassign people"
+      summary: "Set the campaign sender pool to exactly these senders \u2014 adds the missing ones and removes the rest in one change (an Origami Emails sender this pool does not list, because it has no allowance and sends nothing, is left in place). To use only some senders, set the pool in one call instead of removing senders one by one. Previews affected_people without confirm when a removal would unassign people"
       tags:
         - send
       parameters:
@@ -8361,6 +8366,8 @@ paths:
           schema:
             type: string
             minLength: 1
+            description: Comma-separated derived statuses, or needs_you:<group key> for the
+              people in one of the campaign's needs-you groups.
         - name: search
           in: query
           required: false
@@ -9813,9 +9820,9 @@ paths:
         metadata:
           title: "Get a template"
           sidebarTitle: "Get a template"
-          description: "Read one template (shared or campaign) by slug or id, its draft included"
+          description: "Read one template (shared or campaign) by slug or id"
       operationId: send.templates.get
-      summary: Read one template (shared or campaign) by slug or id, its draft included
+      summary: Read one template (shared or campaign) by slug or id
       tags:
         - send
       parameters:
@@ -9869,9 +9876,9 @@ paths:
         metadata:
           title: "Edit a template"
           sidebarTitle: "Edit a template"
-          description: "Edit a template \u2014 a shared template's steps, campaign spans, needs, written_for and sign-off; a campaign template's fills, new spans, needs and written_for. On a launched campaign it lands on the draft"
+          description: "Edit a template \u2014 a shared template's steps, campaign spans, needs, written_for and sign-off; a campaign template's fills, new spans, needs and written_for. Every edit is saved live \u2014 messages written from then on use it, and the unsent messages already written are rewritten to it, at no cost \u2014 before launch at once, and on a launched campaign 5 minutes after the last save. On a template a launched campaign sends from it needs confirm and the preview's confirmation_token; without both it returns the confirmation preview (who the edit reaches) and saves nothing"
       operationId: send.templates.patch
-      summary: "Edit a template \u2014 a shared template's steps, campaign spans, needs, written_for and sign-off; a campaign template's fills, new spans, needs and written_for. On a launched campaign it lands on the draft"
+      summary: "Edit a template \u2014 a shared template's steps, campaign spans, needs, written_for and sign-off; a campaign template's fills, new spans, needs and written_for. Every edit is saved live \u2014 messages written from then on use it, and the unsent messages already written are rewritten to it, at no cost \u2014 before launch at once, and on a launched campaign 5 minutes after the last save. On a template a launched campaign sends from it needs confirm and the preview's confirmation_token; without both it returns the confirmation preview (who the edit reaches) and saves nothing"
       tags:
         - send
       parameters:
@@ -9882,6 +9889,11 @@ paths:
             type: string
             minLength: 1
             maxLength: 200
+        - name: confirm
+          in: query
+          required: false
+          schema:
+            type: boolean
       requestBody:
         required: true
         content:
@@ -9898,6 +9910,8 @@ paths:
                   minLength: 1
                   maxLength: 64
                   nullable: true
+                  description: "Accepted and ignored: templates have no drafts. Kept so older
+                    callers are not refused."
                 steps:
                   type: array
                   items:
@@ -10239,6 +10253,10 @@ paths:
                   type: string
                   maxLength: 4000
                   nullable: true
+                confirmation_token:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
       responses:
         "200":
           description: Success
@@ -10272,7 +10290,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Conflict (TEMPLATE_REFUSED, STALE_VERSION)
+          description: Conflict (TEMPLATE_REFUSED, STALE_VERSION, CONFIRMATION_STALE)
           content:
             application/json:
               schema:
@@ -10446,9 +10464,9 @@ paths:
         metadata:
           title: "Rewrite a template"
           sidebarTitle: "Rewrite a template"
-          description: "Rewrite a template completely from a description (async Job) \u2014 the drafter on a shared template, the variant writer on a campaign template"
+          description: "Rewrite a template completely from a description (async Job) \u2014 the drafter on a shared template, the variant writer on a campaign template. The rewrite is saved live, and the unsent messages already written are rewritten to it, at no cost \u2014 before launch at once, and on a launched campaign 5 minutes later. On a template a launched campaign sends from it needs confirm and the preview's confirmation_token \u2014 without both the Job fails at once, before any writing, with CONFIRMATION_REQUIRED and the preview (who it reaches, its confirmation_token) in error.details.preview; call again with confirm=true and that token"
       operationId: send.templates.rewrite
-      summary: "Rewrite a template completely from a description (async Job) \u2014 the drafter on a shared template, the variant writer on a campaign template"
+      summary: "Rewrite a template completely from a description (async Job) \u2014 the drafter on a shared template, the variant writer on a campaign template. The rewrite is saved live, and the unsent messages already written are rewritten to it, at no cost \u2014 before launch at once, and on a launched campaign 5 minutes later. On a template a launched campaign sends from it needs confirm and the preview's confirmation_token \u2014 without both the Job fails at once, before any writing, with CONFIRMATION_REQUIRED and the preview (who it reaches, its confirmation_token) in error.details.preview; call again with confirm=true and that token"
       tags:
         - send
       parameters:
@@ -10459,6 +10477,11 @@ paths:
             type: string
             minLength: 1
             maxLength: 200
+        - name: confirm
+          in: query
+          required: false
+          schema:
+            type: boolean
       requestBody:
         required: true
         content:
@@ -10478,6 +10501,10 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                confirmation_token:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
               required:
                 - description
       responses:
@@ -10506,7 +10533,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Conflict (TEMPLATE_REFUSED, STALE_VERSION)
+          description: Conflict (TEMPLATE_REFUSED, STALE_VERSION, CONFIRMATION_STALE,
+            CONFIRMATION_REQUIRED)
           content:
             application/json:
               schema:
@@ -10551,144 +10579,6 @@ paths:
                   maxLength: 120
               required:
                 - name
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-        "400":
-          description: Validation error (unknown fields are rejected)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: Missing or invalid API key
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: Resource not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: Conflict (TEMPLATE_REFUSED, STALE_VERSION)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /send/templates/{template}/go-live:
-    post:
-      x-mint:
-        href: /v3/reference/send-templates-go-live
-        metadata:
-          title: "Put a draft live"
-          sidebarTitle: "Put a draft live"
-          description: "Put a template's draft live. Without confirm and the preview's confirmation_token it returns the confirmation preview \u2014 who the draft reaches, including the people whose unsent messages it rewrites at no cost"
-      operationId: send.templates.go_live
-      summary: "Put a template's draft live. Without confirm and the preview's confirmation_token it returns the confirmation preview \u2014 who the draft reaches, including the people whose unsent messages it rewrites at no cost"
-      tags:
-        - send
-      parameters:
-        - name: template
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 200
-        - name: confirm
-          in: query
-          required: false
-          schema:
-            type: boolean
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                confirmation_token:
-                  type: string
-                  minLength: 1
-                  maxLength: 200
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-        "400":
-          description: Validation error (unknown fields are rejected)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: Missing or invalid API key
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: "Refused: the account's plan allows no more (PLAN_LIMIT_REACHED);
-            details.limit says which, handoff is the upgrade"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: Resource not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: Conflict (TEMPLATE_REFUSED, STALE_VERSION, CONFIRMATION_STALE)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /send/templates/{template}/draft:
-    delete:
-      x-mint:
-        href: /v3/reference/send-templates-draft-discard
-        metadata:
-          title: "Discard a draft"
-          sidebarTitle: "Discard a draft"
-          description: "Discard a template's draft; the live copy stays as it is"
-      operationId: send.templates.draft.discard
-      summary: Discard a template's draft; the live copy stays as it is
-      tags:
-        - send
-      parameters:
-        - name: template
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 200
       responses:
         "200":
           description: Success
@@ -12145,6 +12035,71 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /send/status:
+    get:
+      x-mint:
+        href: /v3/reference/send-status-get
+        metadata:
+          title: "Get campaign status"
+          sidebarTitle: "Get campaign status"
+          description: "Start here to check on campaigns. Use the people list only to page more. For one campaign (campaign_id) or each active and paused one, it returns the numbers (all time and since `since`), each sender's sending state with why and the next send, what happened since `since` (replies with their words, bounces, unsubscribes, meetings; newest first), and what needs the person (who paused it and why, and each group's count with the people in it). Every list is capped \u2014 a cut list gives the count left out and the exact call that pages the rest"
+      operationId: send.status.get
+      summary: "Start here to check on campaigns. Use the people list only to page more. For one campaign (campaign_id) or each active and paused one, it returns the numbers (all time and since `since`), each sender's sending state with why and the next send, what happened since `since` (replies with their words, bounces, unsubscribes, meetings; newest first), and what needs the person (who paused it and why, and each group's count with the people in it). Every list is capped \u2014 a cut list gives the count left out and the exact call that pages the rest"
+      tags:
+        - send
+      parameters:
+        - name: campaign_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(\d{4})-(\d{2})-(\d{2})(?:[T
+              ](\d{2}):(\d{2}):(\d{2})(\.\d+)?(?:Z|[+-](\d{2})(?::(\d{2}))?)?)?$
+            description: ISO-8601 date or timestamp. Defaults to 7 days ago; an earlier time
+              is moved up to 90 days ago. The response's since is the one used.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (see error codes)
           content:
             application/json:
               schema:
