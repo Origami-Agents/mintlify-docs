@@ -168,8 +168,12 @@ tell you exactly what's still missing.
 
     Edit with [`PATCH /send/templates/{template}`](/v3/reference/send-templates-patch).
     A shared template takes `steps`; a campaign template takes `fills` for its
-    spans. On a launched campaign an edit lands on a draft that nobody gets
-    until you [put it live](/v3/reference/send-templates-go-live).
+    spans. Every edit is live: before launch the unsent messages are rewritten
+    at once, and on a launched campaign 5 minutes after your last save. On a
+    template a launched campaign sends from, the first call saves nothing and
+    returns a preview of who the edit reaches with a `confirmation_token`;
+    call again with `confirm=true` and that token to apply it (see
+    [Destructive calls preview first](/v3/conventions#destructive-calls-preview-first)).
 
     Step `channel` is `email`, `linkedin_message`, `linkedin_connect`,
     `linkedin_comment`, `linkedin_react`, or `manual`. `personalized` (and
@@ -254,6 +258,24 @@ tell you exactly what's still missing.
 </Steps>
 
 ## While it's running
+
+Start with [`GET /send/status`](/v3/reference/send-status-get). In one call it
+answers how your campaigns are doing and what needs you: the numbers (all time
+and since `since`), each sender's sending state with why and when it sends
+next, the replies, bounces, unsubscribes and meetings since `since`, and the
+groups of people waiting on you. Leave out `campaign_id` to cover every active
+and paused campaign. `since` defaults to 7 days ago.
+
+```bash
+curl "https://origami.chat/api/v3/send/status?campaign_id=$CAMPAIGN_ID&since=2026-12-01" \
+  -H "Authorization: Bearer $ORIGAMI_API_KEY"
+```
+
+Every list in it is capped. A cut list says how many were left out and gives
+the exact call that pages the rest. To page the people in one group, pass
+`status=needs_you:<group key>` to the people list.
+
+For the raw counts alone:
 
 ```bash
 curl "https://origami.chat/api/v3/send/campaigns/$CAMPAIGN_ID/stats" \

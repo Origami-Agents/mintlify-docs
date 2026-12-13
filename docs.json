@@ -113,6 +113,7 @@
               {
                 "group": "Campaigns",
                 "pages": [
+                  "GET /send/status",
                   "GET /send/campaigns",
                   "POST /send/campaigns",
                   "GET /send/campaigns/{campaign_id}",
@@ -166,8 +167,6 @@
                   "POST /send/templates/{template}/rename",
                   "POST /send/templates/{template}/rewrite",
                   "POST /send/templates/{template}/duplicate",
-                  "POST /send/templates/{template}/go-live",
-                  "DELETE /send/templates/{template}/draft",
                   "POST /send/templates/{template}/apply",
                   "POST /send/templates/{template}/attach",
                   "POST /send/templates/{template}/detach",
