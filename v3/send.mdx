@@ -41,6 +41,27 @@ tell you exactly what's still missing.
 
     [`GET …/senders`](/v3/reference/send-campaigns-senders-list) shows the
     current pool plus the org senders available to add.
+
+    A new campaign can start with several senders already in its pool. To have
+    it send only from certain senders, set the whole pool in one call with
+    [`PUT …/senders`](/v3/reference/send-campaigns-senders-set): senders you
+    list are added, and the rest are removed.
+
+    ```bash
+    curl -X PUT "https://origami.chat/api/v3/send/campaigns/$CAMPAIGN_ID/senders" \
+      -H "Authorization: Bearer $ORIGAMI_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"sender_ids": ["'"$SENDER_ID"'"]}'
+    ```
+
+    If a removed sender already has people assigned, nothing changes yet: you
+    get a `confirmation_preview` with `affected_people`. Send the same request
+    with `"confirm": true` to apply it.
+
+    To give specific people a specific sender, pin it. One call pins a sender
+    to up to 1,000 people:
+    [`POST …/people/sender`](/v3/reference/send-campaigns-people-sender-pin-bulk)
+    with `sequence_ids` and `sender_id`.
   </Step>
 
   <Step title="Declare what you know about each person">

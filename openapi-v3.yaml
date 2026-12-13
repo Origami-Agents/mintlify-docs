@@ -7835,6 +7835,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+    put:
+      x-mint:
+        href: /v3/reference/send-campaigns-senders-set
+        metadata:
+          title: "Set the campaign senders"
+          sidebarTitle: "Set the campaign senders"
+          description: "Set the campaign sender pool to exactly these senders \u2014 adds the missing ones and removes the rest in one change. To use only some senders, set the pool in one call instead of removing senders one by one. Previews affected_people without confirm when a removal would unassign people"
+      operationId: send.campaigns.senders.set
+      summary: "Set the campaign sender pool to exactly these senders \u2014 adds the missing ones and removes the rest in one change. To use only some senders, set the pool in one call instead of removing senders one by one. Previews affected_people without confirm when a removal would unassign people"
+      tags:
+        - send
+      parameters:
+        - name: campaign_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: confirm
+          in: query
+          required: false
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                sender_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+                  maxItems: 500
+                  description: Every sender the pool should hold (ids from GET /account/senders or
+                    this pool's entries and available)
+              required:
+                - sender_ids
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Refused (FORBIDDEN); details.reason says why
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (ACCOUNT_CONNECTION_REQUIRED,
+            SENDER_AWAITING_VERIFICATION, ORIGAMI_EMAILS_UNAVAILABLE,
+            LAST_SENDER_FOR_CHANNEL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /send/campaigns/{campaign_id}/senders/{sender_id}:
     delete:
       x-mint:
@@ -7842,9 +7929,11 @@ paths:
         metadata:
           title: "Remove a sender"
           sidebarTitle: "Remove a sender"
-          description: "Remove a pool sender (previews affected_people without confirm)"
+          description: "Remove one pool sender (previews affected_people without confirm). To use only some senders, set the pool with PUT /send/campaigns/:id/senders in one call instead of removing senders one by one"
       operationId: send.campaigns.senders.remove
-      summary: Remove a pool sender (previews affected_people without confirm)
+      summary: Remove one pool sender (previews affected_people without confirm). To
+        use only some senders, set the pool with PUT /send/campaigns/:id/senders
+        in one call instead of removing senders one by one
       tags:
         - send
       parameters:
@@ -8962,9 +9051,13 @@ paths:
         metadata:
           title: "Pin a sender to a person"
           sidebarTitle: "Pin a sender to a person"
-          description: "Pin a pool sender to one person (optionally per channel)"
+          description: "Pin a pool sender to one person (optionally per channel), for a per-person exception. To pin many people, POST /send/campaigns/:id/people/sender takes up to 1,000 sequence_ids; to have the campaign use only some senders, set its pool with PUT /send/campaigns/:id/senders instead of pinning"
       operationId: send.campaigns.people.sender.pin
-      summary: Pin a pool sender to one person (optionally per channel)
+      summary: Pin a pool sender to one person (optionally per channel), for a
+        per-person exception. To pin many people, POST
+        /send/campaigns/:id/people/sender takes up to 1,000 sequence_ids; to
+        have the campaign use only some senders, set its pool with PUT
+        /send/campaigns/:id/senders instead of pinning
       tags:
         - send
       parameters:
@@ -9095,6 +9188,88 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: Conflict (CHANNEL_ALREADY_STARTED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /send/campaigns/{campaign_id}/people/sender:
+    post:
+      x-mint:
+        href: /v3/reference/send-campaigns-people-sender-pin-bulk
+        metadata:
+          title: "Pin a sender to many people"
+          sidebarTitle: "Pin a sender to many people"
+          description: "Bulk pin \u2014 pin one pool sender to up to 1,000 of the campaign's people in one call, by sequence_ids (optionally per channel; per-id outcomes)"
+      operationId: send.campaigns.people.sender.pin_bulk
+      summary: "Bulk pin \u2014 pin one pool sender to up to 1,000 of the campaign's people in one call, by sequence_ids (optionally per channel; per-id outcomes)"
+      tags:
+        - send
+      parameters:
+        - name: campaign_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                sequence_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+                  maxItems: 1000
+                sender_id:
+                  type: string
+                  format: uuid
+                channel:
+                  type: string
+                  enum:
+                    - email
+                    - linkedin
+              required:
+                - sequence_ids
+                - sender_id
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Validation error (unknown fields are rejected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (PERSONA_NOT_IN_POOL)
           content:
             application/json:
               schema:
@@ -10115,10 +10290,11 @@ paths:
         metadata:
           title: "Make a campaign template"
           sidebarTitle: "Make a campaign template"
-          description: "Draft a campaign template of a shared template from a description of what changes (async Job), attached to campaign_id when given"
+          description: "Draft a new campaign template from a shared template's copy and a description of what changes, on a base of its own with the shared template unchanged (async Job), attached to campaign_id when given"
       operationId: send.templates.campaign_templates.create
-      summary: Draft a campaign template of a shared template from a description of
-        what changes (async Job), attached to campaign_id when given
+      summary: Draft a new campaign template from a shared template's copy and a
+        description of what changes, on a base of its own with the shared
+        template unchanged (async Job), attached to campaign_id when given
       tags:
         - send
       parameters:

@@ -185,6 +185,7 @@ TITLES = {
     "send.campaigns.senders.list": "List campaign senders",
     "send.campaigns.senders.add": "Add a sender",
     "send.campaigns.senders.remove": "Remove a sender",
+    "send.campaigns.senders.set": "Set the campaign senders",
 
     # ── Send: people ──────────────────────────────────────────────────────
     "send.campaigns.people.schema.get": "Get the person fields",
@@ -200,6 +201,7 @@ TITLES = {
     "send.campaigns.people.remove_bulk": "Cancel sequences in bulk",
     "send.campaigns.people.revert": "Undo edits to a person",
     "send.campaigns.people.sender.pin": "Pin a sender to a person",
+    "send.campaigns.people.sender.pin_bulk": "Pin a sender to many people",
     "send.campaigns.people.sender.unpin": "Unpin a person's sender",
 
     # ── Send: templates ───────────────────────────────────────────────────
